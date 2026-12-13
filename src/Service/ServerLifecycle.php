@@ -76,18 +76,9 @@ final class ServerLifecycle
         if (null !== $adminEmail && (\strlen($adminEmail) > 254 || false === filter_var($adminEmail, \FILTER_VALIDATE_EMAIL))) {
             throw new ApiProblem(422, 'invalid_contact', 'contact_email must be an e-mail address.');
         }
-        if (null !== ($block = $this->blocklist->match($domain))) {
-            throw new ApiProblem(403, 'domain_blocked', 'This domain cannot be listed in the directory.', ['source' => $block->source]);
-        }
-
         $now = $this->clock->now();
         $server = $this->servers->findOneByDomain($domain);
-        if (null !== $server && ServerState::Delisted === $server->state && null !== $server->delistedAt
-            && $server->delistedAt->modify('+'.$this->settings->int('reapply_after_delisting_months').' months') > $now) {
-            throw new ApiProblem(403, 'reapply_too_early', 'A delisted server may apply again six months after the decision.', [
-                'not_before' => $server->delistedAt->modify('+'.$this->settings->int('reapply_after_delisting_months').' months')->format(\DATE_ATOM),
-            ]);
-        }
+        $this->assertMayEnrol($domain, $server, $now);
 
         // Every enrol gets its own record and challenge, even for the same domain and key. There is
         // deliberately no per-domain cap: anyone can enrol any domain, so a cap (or replacing an
@@ -129,6 +120,10 @@ final class ServerLifecycle
         if ([] === $candidates) {
             throw new ApiProblem(410, 'challenge_expired', 'The challenge has expired; enrol again.');
         }
+        // Again here, not only in enrol(): the domain may have been blocked or delisted since. A
+        // listed server may enrol at any time (to rotate its key), and its pending enrolment must
+        // not turn a later delisting into a new application at once.
+        $this->assertMayEnrol($domain, $this->servers->findOneByDomain($domain), $now);
 
         // One time budget for all outbound requests of this call (finding: verify must not tie up workers).
         $deadline = microtime(true) + self::VERIFY_TIME_BUDGET_SECONDS;
@@ -567,6 +562,7 @@ final class ServerLifecycle
         $server->searchProvider = false;
         $server->pauseKind = null;
         $server->updatedAt = $now;
+        $this->discardPendingEnrolments($server->domain);
     }
 
     public function markRejected(Server $server, string $reason): void
@@ -576,6 +572,8 @@ final class ServerLifecycle
         $server->rejectedAt = $now;
         $server->decisionReason = $reason;
         $server->updatedAt = $now;
+        // A challenge requested before the decision must not undo it; the admin can enrol again.
+        $this->discardPendingEnrolments($server->domain);
     }
 
     public function markWaitlisted(Server $server): void
@@ -604,6 +602,31 @@ final class ServerLifecycle
         $server->approvedProfile = null;
         $server->pendingProfile = null;
         $server->profileRequested = null === $server->profile;
+    }
+
+    /**
+     * Blocked domains never enrol, and a delisted server waits before it applies again (concept 12.4).
+     */
+    private function assertMayEnrol(string $domain, ?Server $server, \DateTimeImmutable $now): void
+    {
+        if (null !== ($block = $this->blocklist->match($domain))) {
+            throw new ApiProblem(403, 'domain_blocked', 'This domain cannot be listed in the directory.', ['source' => $block->source]);
+        }
+        if (null !== $server && ServerState::Delisted === $server->state && null !== $server->delistedAt) {
+            $notBefore = $server->delistedAt->modify('+'.$this->settings->int('reapply_after_delisting_months').' months');
+            if ($notBefore > $now) {
+                throw new ApiProblem(403, 'reapply_too_early', 'A delisted server may apply again six months after the decision.', [
+                    'not_before' => $notBefore->format(\DATE_ATOM),
+                ]);
+            }
+        }
+    }
+
+    private function discardPendingEnrolments(string $domain): void
+    {
+        foreach ($this->em->getRepository(PendingEnrolment::class)->findBy(['domain' => $domain]) as $pending) {
+            $this->em->remove($pending);
+        }
     }
 
     private function assertActive(Server $server): void

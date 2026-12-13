@@ -52,7 +52,7 @@ Limits:
 - `verify`: 30 per IP address per hour, and 12 per pending key per hour.
 - All requests of one `verify` call (challenge, nodeinfo index, nodeinfo document, redirects included) share a budget of 12 seconds.
 
-A blocked domain gets `403 domain_blocked`. A delisted server gets `403 reapply_too_early` until six months after the decision.
+A blocked domain gets `403 domain_blocked`. A delisted server gets `403 reapply_too_early` until six months after the decision. Both are checked again when the verification runs, so a challenge requested earlier does not help: the verification then fails with the same error. Delisting or rejecting a server discards its pending enrolments.
 
 ## 3. Signing requests (RFC 9421)
 
