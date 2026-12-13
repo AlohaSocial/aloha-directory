@@ -72,7 +72,7 @@ export function signRequest(deps, keys, { method, authority, path, body = '', cr
 export function heartbeat(domain, now, i, minVersion) {
   return {
     domain,
-    software: { name: 'aloha', version: minVersion, nextcloud: '33.0.2' },
+    software: { name: 'aloha-social', version: minVersion, nextcloud: '33.0.2' },
     signup: { open: true, mode: 'approval', available_accounts: 50 + (i % 500), approval_backlog: i % 7 },
     usage: { users_total: 1000 + i + Math.floor(now / 3600), users_active_month: 500 + (i % 300) },
     search: { accounts: false, hashtags: false, statuses: false, trends: false, load: 0 },
