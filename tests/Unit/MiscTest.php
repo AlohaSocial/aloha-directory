@@ -112,6 +112,15 @@ final class MiscTest extends TestCase
         self::assertTrue(VersionComparator::atLeast('0.26.299', $sample['min_server_version']));
     }
 
+    public function testScriptsWithAShebangAreExecutable(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        foreach (['bin/console', 'bin/phpunit', 'docker/entrypoint.sh', 'tools/verify-list.mjs', 'tools/loadtest/sign.mjs'] as $script) {
+            self::assertStringStartsWith('#!', (string) file_get_contents($root.'/'.$script), $script);
+            self::assertTrue(is_executable($root.'/'.$script), $script.' must be committed executable (git update-index --chmod=+x)');
+        }
+    }
+
     private function settings(): DirectorySettings
     {
         return new DirectorySettings('https://d.example.org', 'aloha', '0.27.0', '/tmp', null, null);
