@@ -43,7 +43,7 @@ node tools/verify-list.mjs --root aloha-root-2026=<base64url root key> --keys ke
 {
   "list": "servers", "version": 1, "serial": 1794586000,
   "issued_at": "2026-11-13T12:00:00Z", "expires_at": "2026-12-13T12:00:00Z",
-  "min_server_version": "0.27.0",
+  "min_server_version": "0.26.299",
   "media_base_url": "https://directory.aloha.social/media/",
   "entries": [{
     "domain": "social.example.org",

@@ -98,6 +98,29 @@ final class MiscTest extends TestCase
         }
     }
 
+    public function testSampleConfigAcceptsTheNameAlohaSocialReports(): void
+    {
+        // Aloha Social reports software.name "aloha-social" (OCA\Social\AppInfo\Application::SOFTWARE_NAME).
+        $sample = require \dirname(__DIR__, 2).'/config.sample.php';
+        self::assertContains('aloha-social', $sample['software_names']);
+    }
+
+    public function testSampleConfigAcceptsEveryAlohaSocialReleaseThatTakesPart(): void
+    {
+        // 0.26.299 is the first Aloha Social release with a directory client.
+        $sample = require \dirname(__DIR__, 2).'/config.sample.php';
+        self::assertTrue(VersionComparator::atLeast('0.26.299', $sample['min_server_version']));
+    }
+
+    public function testScriptsWithAShebangAreExecutable(): void
+    {
+        $root = \dirname(__DIR__, 2);
+        foreach (['bin/console', 'bin/phpunit', 'docker/entrypoint.sh', 'tools/verify-list.mjs', 'tools/loadtest/sign.mjs'] as $script) {
+            self::assertStringStartsWith('#!', (string) file_get_contents($root.'/'.$script), $script);
+            self::assertTrue(is_executable($root.'/'.$script), $script.' must be committed executable (git update-index --chmod=+x)');
+        }
+    }
+
     private function settings(): DirectorySettings
     {
         return new DirectorySettings('https://d.example.org', 'aloha', '0.27.0', '/tmp', null, null);

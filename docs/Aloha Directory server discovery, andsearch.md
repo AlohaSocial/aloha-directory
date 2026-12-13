@@ -171,7 +171,7 @@ Once an hour, the server's background job (next to `Cron\Cache`) sends `PUT /api
 ```json
 {
   "domain": "social.example.org",
-  "software": {"name": "aloha", "version": "0.27.0", "nextcloud": "33.0.2"},
+  "software": {"name": "aloha-social", "version": "0.27.0", "nextcloud": "33.0.2"},
   "signup": {"open": true, "mode": "approval", "available_accounts": 412, "approval_backlog": 3},
   "usage": {"users_total": 1588, "users_active_month": 940},
   "search": {"accounts": true, "hashtags": true, "statuses": true, "trends": true},

@@ -115,3 +115,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build --file docker/Dockerfile --tag aloha-directory:ci .
+      # Starts the image through its entrypoint, which must be executable.
+      - name: Container starts
+        run: docker run --rm aloha-directory:ci php -v
