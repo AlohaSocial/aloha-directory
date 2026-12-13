@@ -105,6 +105,13 @@ final class MiscTest extends TestCase
         self::assertContains('aloha-social', $sample['software_names']);
     }
 
+    public function testSampleConfigAcceptsEveryAlohaSocialReleaseThatTakesPart(): void
+    {
+        // 0.26.299 is the first Aloha Social release with a directory client.
+        $sample = require \dirname(__DIR__, 2).'/config.sample.php';
+        self::assertTrue(VersionComparator::atLeast('0.26.299', $sample['min_server_version']));
+    }
+
     private function settings(): DirectorySettings
     {
         return new DirectorySettings('https://d.example.org', 'aloha', '0.27.0', '/tmp', null, null);

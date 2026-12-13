@@ -66,8 +66,9 @@ return [
     // Accepted nodeinfo software.name values of the Aloha app (concept 6.1, D2). [DIRECTORY_SOFTWARE_NAMES]
     'software_names' => ['aloha-social'],
 
-    // Servers below this version are paused after the grace period (concept 13.6). [DIRECTORY_MIN_SERVER_VERSION]
-    'min_server_version' => '0.27.0',
+    // Servers below this version are paused after the grace period (concept 13.6). 0.26.299 is the
+    // first Aloha Social release that takes part in the directory. [DIRECTORY_MIN_SERVER_VERSION]
+    'min_server_version' => '0.26.299',
 
     // The Bluesky AppView named in search.json (concept 15.3); null to leave it out. [ATPROTO_APPVIEW_URL]
     'atproto_appview_url' => 'https://public.api.bsky.app',
