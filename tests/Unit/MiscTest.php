@@ -98,6 +98,13 @@ final class MiscTest extends TestCase
         }
     }
 
+    public function testSampleConfigAcceptsTheNameAlohaSocialReports(): void
+    {
+        // Aloha Social reports software.name "aloha-social" (OCA\Social\AppInfo\Application::SOFTWARE_NAME).
+        $sample = require \dirname(__DIR__, 2).'/config.sample.php';
+        self::assertContains('aloha-social', $sample['software_names']);
+    }
+
     private function settings(): DirectorySettings
     {
         return new DirectorySettings('https://d.example.org', 'aloha', '0.27.0', '/tmp', null, null);
