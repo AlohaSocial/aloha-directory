@@ -199,6 +199,27 @@ final class ComplaintConsoleTest extends FunctionalTestCase
         self::assertSame(ComplaintStatus::Open, $this->complaint()->status);
     }
 
+    public function testCuratorWithAConflictOfInterestDoesNotLearnWhoReportedTheServer(): void
+    {
+        $this->consoleLogin('bob@nextcloud.test');
+        $this->post('/console/servers/social.example.org/conflict', ['note' => 'I run this server.']);
+        $this->followFlash('success', 'Conflict of interest recorded.');
+
+        // Bob may still read the complaint, as he may read the server page, but not who sent it.
+        $crawler = $this->page("/console/complaints/{$this->complaintId}");
+        self::assertSelectorTextContains('main', 'My reports about harassment were ignored');
+        self::assertSelectorTextContains('main [role="alert"]', 'You declared a conflict of interest for this server (I run this server.)');
+        self::assertStringNotContainsString('reporter@mail.example.org', (string) $this->client->getResponse()->getContent());
+        self::assertSelectorTextNotContains('dl.facts', 'Reporter contact');
+        self::assertCount(0, $crawler->filter('form[action*="/console/complaints/"]'), 'no actions for a curator with a conflict');
+
+        // A curator without a conflict still sees the contact and the actions.
+        $this->signInAs('alice@nextcloud.test');
+        $crawler = $this->page("/console/complaints/{$this->complaintId}");
+        self::assertSelectorTextContains('dl.facts', 'reporter@mail.example.org');
+        self::assertCount(1, $crawler->filter('form[action$="/share"]'));
+    }
+
     private function complaint(): Complaint
     {
         $complaint = $this->em->find(Complaint::class, $this->complaintId);

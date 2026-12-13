@@ -17,7 +17,7 @@ The worst outcome is a malicious server in the published list, sending newcomers
 **Getting into the list**
 - Domain control is proven with an HTTPS challenge, and nodeinfo must name Aloha.
 - Automatic checks run every hour.
-- One curator decides, and the decision is written to the audit log with its reason. Listing an application needs that curator's own complete review. A curator with a declared conflict of interest is excluded from every decision about that server. An admin's own conflict can only be removed by another admin.
+- One curator decides, and the decision is written to the audit log with its reason. Listing an application needs that curator's own complete review. A curator with a declared conflict of interest is excluded from every decision about that server. They can still read the server and its complaints, but not who sent a complaint. An admin's own conflict can only be removed by another admin.
 - Reviews record a fingerprint of the reviewed profile (terms, jurisdiction, operator, moderation). A server cannot be listed with a profile that changed after the review. Resuming a paused server never approves profile changes that are waiting for review.
 - Decisions take effect at once, so a server cannot withdraw to escape a delisting.
 - Any single curator can pause a server immediately. A pause, or a server failing its checks, leaves the list within a minute.
