@@ -91,6 +91,8 @@ final class AccountConsoleTest extends FunctionalTestCase
         $codes = $crawler->filter('ol.codes li')->each(static fn (Crawler $li): string => $li->text());
         self::assertCount(10, $codes);
         self::assertSame([], array_intersect($codes, $old));
+        self::assertSelectorTextContains('section > p', 'Each code works once, in place of a passkey');
+        self::assertSelectorTextNotContains('section > p', 'authenticator app');
         self::assertCount(1, $this->audit('curator.recovery_codes_regenerated'));
 
         // Old codes no longer sign in; new ones do.
