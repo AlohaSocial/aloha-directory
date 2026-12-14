@@ -145,6 +145,11 @@ final class MediaFetcher
     /**
      * Deletes media files no server references any more, after a grace period so that clients with
      * an older list still find them.
+     *
+     * The grace period counts from the last pass that found a file referenced: each pass touches
+     * the files still in use, so a file's modification time is (to within a day) when it was last
+     * referenced, not when it was first written. Files are served as immutable, so the changed
+     * time does not affect caching.
      */
     public function collectGarbage(int $graceDays = 90): int
     {
@@ -157,9 +162,15 @@ final class MediaFetcher
             }
         }
         $deleted = 0;
+        $now = time();
         foreach (glob($this->settings->outputDir.'/media/*.webp') ?: [] as $file) {
             $hash = basename($file, '.webp');
-            if (!isset($referenced[$hash]) && filemtime($file) < time() - $graceDays * 86400) {
+            $modified = filemtime($file);
+            if (isset($referenced[$hash])) {
+                if (false !== $modified && $modified < $now - 86400) {
+                    @touch($file, $now);
+                }
+            } elseif (false !== $modified && $modified < $now - $graceDays * 86400) {
                 @unlink($file) && ++$deleted;
             }
         }

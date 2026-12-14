@@ -116,6 +116,7 @@ A listed server that becomes blocked is paused by the next hourly check.
 | Admin contact | while enrolled, plus 1 year after withdrawal, rejection or delisting |
 | Reporter e-mail of a complaint | until 90 days after the complaint is closed |
 | Unverified enrolments | 7 days |
+| Logos and banners (`media/`) | while a server references them, plus 90 days, so apps with an older list still find them |
 | Replay-protection records | 10 minutes |
 | IP addresses | never stored; only hashed rate-limiter keys, which expire after one hour; nginx and PHP-FPM log no IPs |
 | Audit log, list builds, transparency entries | permanent (list builds: `list_build_retention_days`, 10 years by default) |

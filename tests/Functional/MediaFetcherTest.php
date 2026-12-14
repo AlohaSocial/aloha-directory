@@ -194,6 +194,28 @@ final class MediaFetcherTest extends FunctionalTestCase
         self::assertFileDoesNotExist("{$dir}/{$newOrphan}.webp");
     }
 
+    public function testGracePeriodCountsFromTheLastReference(): void
+    {
+        $dir = $this->mediaDir();
+        mkdir($dir, 0o755, true);
+        $hash = str_repeat('d', 64);
+        file_put_contents("{$dir}/{$hash}.webp", 'x');
+        // Written long ago and referenced until now.
+        touch("{$dir}/{$hash}.webp", time() - 200 * 86400);
+        $server = $this->newServer(null);
+        $server->logoHash = $hash;
+        $this->em->flush();
+        self::assertSame(0, $this->fetcher()->collectGarbage());
+        clearstatcache();
+        self::assertGreaterThan(time() - 60, filemtime("{$dir}/{$hash}.webp"), 'a referenced file is touched');
+
+        // The server changes its logo: apps with yesterday's list still find the old one.
+        $server->logoHash = str_repeat('e', 64);
+        $this->em->flush();
+        self::assertSame(0, $this->fetcher()->collectGarbage());
+        self::assertFileExists("{$dir}/{$hash}.webp");
+    }
+
     // --- helpers -------------------------------------------------------------------------------
 
     /**
