@@ -9,7 +9,8 @@ return [
     'public_url' => 'https://directory.test-aloha.social',
     'trusted_proxies' => [],
     'database_url' => 'sqlite:///'.dirname(__DIR__).'/var/test.db',
-    'lock_dsn' => 'flock',
+    // Lock files of this checkout only: suites running at the same time elsewhere must not share them.
+    'lock_dsn' => 'flock://'.dirname(__DIR__).'/var/test-locks',
     'output_dir' => dirname(__DIR__).'/var/test-output',
     'encryption_key' => 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
     'list_signing_keys' => ['test-list-a' => dirname(__DIR__).'/var/test-keys/test-list-a.key'],
