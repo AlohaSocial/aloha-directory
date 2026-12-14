@@ -200,16 +200,19 @@ final class EnrolmentFailuresTest extends FunctionalTestCase
         $connection = $this->em->getConnection();
         $now = $connection->convertToDatabaseValue($this->clock->now(), Types::DATETIME_IMMUTABLE);
         $expires = $connection->convertToDatabaseValue($expiresAt, Types::DATETIME_IMMUTABLE);
-        $connection->transactional(static function () use ($connection, $count, $now, $expires): void {
-            for ($offset = 0; $offset < $count; $offset += 500) {
-                $rows = [];
-                $params = [];
-                for ($i = $offset; $i < min($count, $offset + 500); ++$i) {
-                    $rows[] = '(?, ?, ?, ?, ?, ?)';
-                    array_push($params, "n{$i}.example.net", str_repeat('A', 43), 'kid'.$i, hash('sha256', (string) $i), $now, $expires);
-                }
-                $connection->executeStatement('INSERT INTO pending_enrolment (domain, public_key, key_id, challenge_hash, created_at, expires_at) VALUES '.implode(', ', $rows), $params);
-            }
-        });
+        // One statement that generates the rows: thousands of bound parameters would stay in the
+        // debug query log and use up the memory of a long suite run. Digits are cross-joined
+        // instead of a recursive CTE, which MariaDB stops after 1000 iterations by default.
+        \assert($count <= 100_000);
+        $platform = $connection->getDatabasePlatform();
+        $connection->executeStatement(
+            'INSERT INTO pending_enrolment (domain, public_key, key_id, challenge_hash, created_at, expires_at)'
+            .' WITH d(x) AS (SELECT 0 UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4'
+            .' UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9),'
+            .' seq(n) AS (SELECT a.x + 10 * b.x + 100 * c.x + 1000 * e.x + 10000 * f.x FROM d a, d b, d c, d e, d f)'
+            .' SELECT '.$platform->getConcatExpression("'n'", 'n', "'.example.net'").", '".str_repeat('A', 43)."', "
+            .$platform->getConcatExpression("'kid'", 'n').', '.$platform->getConcatExpression("'challenge'", 'n').', ?, ? FROM seq WHERE n < '.$count,
+            [$now, $expires],
+        );
     }
 }
