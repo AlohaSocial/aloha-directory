@@ -70,15 +70,17 @@ The file is read before the application starts. Unknown keys are rejected, so a 
 
 ## Running locally
 
-Requirements: PHP 8.4+ with `intl`, `pdo_mysql` (or `pdo_sqlite`), `gd` with WebP, and `sodium`; Composer; MariaDB.
+Requirements: PHP 8.4+ with `intl`, `pdo_mysql`, `gd` with WebP, and `sodium`; Composer; an empty MariaDB database. The test suite uses SQLite (`pdo_sqlite`) instead.
+
+Create `config.php` before `composer install`: Composer clears the Symfony cache after installing, and the application does not start without `config.php`. Each `# →` comment names the key in `config.php` that takes the command's output.
 
 ```sh
-composer install
 cp config.sample.php config.php      # set app_env 'dev', debug true, database_url, public_url 'http://localhost:8000'
+composer install
 mkdir -p keys
 bin/console app:secrets:generate-encryption-key          # → encryption_key
-bin/console app:keys:generate keys/dev-list-a.key        # → list_signing_keys
-bin/console app:keys:generate keys/dev-root.key          # → root_public_keys (dev only: production keeps the root key offline)
+bin/console app:keys:generate keys/dev-list-a.key        # → list_signing_keys: ['dev-list-a' => __DIR__.'/keys/dev-list-a.key']
+bin/console app:keys:generate keys/dev-root.key          # → root_public_keys: ['dev-root' => '<printed public key>'] (dev only: production keeps the root key offline)
 bin/console doctrine:migrations:migrate
 bin/console app:keys:sign-keyset --root-key=keys/dev-root.key --root-kid=dev-root --serial=1 \
     --key="dev-list-a=<public key of dev-list-a>" --out=var/keys.json
@@ -147,7 +149,7 @@ DATABASE_URL='mysql://user:pass@127.0.0.1:3306/directory_test?serverVersion=10.1
 php vendor/bin/phpstan analyse           # level 8
 ```
 
-The functional tests simulate Aloha servers (`tests/Support/FakeAlohaServer.php`) and passkeys (`tests/Support/SoftAuthenticator.php`). They cover the complete path from enrolment to a signed list that verifies against the root key, and they cross-check the JavaScript list verifier and the load test's request signing. [AGENTS.md](AGENTS.md) lists the conventions.
+The suite needs Node.js and git as well; without them, the tests of the JavaScript list verifier, the load test's request signing and the Git mirror are skipped (CI fails on skipped tests). The functional tests simulate Aloha servers (`tests/Support/FakeAlohaServer.php`) and passkeys (`tests/Support/SoftAuthenticator.php`). They cover the complete path from enrolment to a signed list that verifies against the root key, and they cross-check the JavaScript list verifier and the load test's request signing. [AGENTS.md](AGENTS.md) lists the conventions.
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs PHPStan, the linters, the whole suite on SQLite and MariaDB, a check that the migrations match the entities, and the Docker build on every pull request, every push to `main`, and once a week.
 
