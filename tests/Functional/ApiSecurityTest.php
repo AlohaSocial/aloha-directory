@@ -68,6 +68,18 @@ final class ApiSecurityTest extends FunctionalTestCase
         self::assertSame('domain_blocked', $result['error']);
     }
 
+    public function testADomainBlockedAfterEnrolmentCannotVerify(): void
+    {
+        $fake = $this->fake('node1.spam-network.net');
+        $fake->challenge = $this->api('POST', '/api/v1/servers/enrol', ['domain' => 'node1.spam-network.net', 'public_key' => $fake->publicKey()], null, 201)['challenge'];
+        static::getContainer()->get(Blocklist::class)->add('spam-network.net', 'oliphant-tier0', 'Harassment');
+        $this->em->flush();
+
+        $status = $this->verify($fake, 'failed');
+        self::assertSame('domain_blocked', $status['error']);
+        self::assertNull($this->em->getRepository(\App\Entity\Server::class)->findOneBy(['domain' => 'node1.spam-network.net']));
+    }
+
     public function testInputLimits(): void
     {
         $fake = $this->enrolServer('a.example.org');

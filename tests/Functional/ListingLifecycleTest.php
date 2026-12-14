@@ -193,4 +193,38 @@ final class ListingLifecycleTest extends FunctionalTestCase
         $result = $this->api('GET', '/api/v1/servers/rotate.example.org/status', null, $fake, 401);
         self::assertSame('unknown_key', $result['error']);
     }
+
+    public function testADelistedServerCannotReapplyWithAChallengeFromBeforeTheDecision(): void
+    {
+        $fake = $this->enrolServer('two.example.org');
+        $this->listServer($fake);
+        // While listed, the admin may enrol (to rotate the key) and keeps the challenge.
+        $fake->rotateKey();
+        $fake->challenge = $this->api('POST', '/api/v1/servers/enrol', ['domain' => 'two.example.org', 'public_key' => $fake->publicKey()], null, 201)['challenge'];
+
+        $curation = static::getContainer()->get(CurationService::class);
+        $curation->decide($this->curator('bob@nextcloud.test'), $this->server('two.example.org'), Decision::Delist, ['rule' => 'active_moderation', 'public_reason' => 'Reports went unanswered for weeks.'], 'See complaint #1.');
+        $this->em->flush();
+        self::assertSame([], $this->em->getRepository(\App\Entity\PendingEnrolment::class)->findBy(['domain' => 'two.example.org']), 'delisting discards pending enrolments');
+
+        $this->api('POST', '/api/v1/servers/two.example.org/verify', null, $fake, 401);
+        self::assertSame(ServerState::Delisted, $this->server('two.example.org')->state);
+    }
+
+    public function testVerificationRepeatsTheDelistingWait(): void
+    {
+        $fake = $this->enrolServer('two.example.org');
+        $this->listServer($fake);
+        $fake->rotateKey();
+        $fake->challenge = $this->api('POST', '/api/v1/servers/enrol', ['domain' => 'two.example.org', 'public_key' => $fake->publicKey()], null, 201)['challenge'];
+        // A pending enrolment that outlived a delisting (one decided before pending enrolments were discarded).
+        $server = $this->server('two.example.org');
+        $server->state = ServerState::Delisted;
+        $server->delistedAt = $this->clock->now();
+        $this->em->flush();
+
+        $status = $this->verify($fake, 'failed');
+        self::assertSame('reapply_too_early', $status['error']);
+        self::assertSame(ServerState::Delisted, $this->server('two.example.org')->state);
+    }
 }
