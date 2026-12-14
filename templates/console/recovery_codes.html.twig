@@ -3,7 +3,7 @@
 {% block content %}
 <section class="narrow card">
     <h1>Your recovery codes</h1>
-    <p>Each code works once, instead of a code from your authenticator app. Store them somewhere safe, such as a password manager. <strong>They are shown only now.</strong></p>
+    <p>Each code works once, in place of a passkey: to sign in if you lose your passkeys, or to confirm an account change. Store them somewhere safe, such as a password manager. <strong>They are shown only now.</strong></p>
     <ol class="codes mono">
         {% for code in codes %}<li>{{ code }}</li>{% endfor %}
     </ol>

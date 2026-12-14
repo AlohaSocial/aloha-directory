@@ -146,6 +146,9 @@ final class ConsoleTest extends FunctionalTestCase
         ]));
         self::assertResponseIsSuccessful();
         self::assertCount(10, $crawler->filter('ol.codes li'));
+        // Sign-in uses passkeys (there is no authenticator app), so the codes stand in for a passkey.
+        self::assertSelectorTextContains('section > p', 'in place of a passkey');
+        self::assertSelectorTextNotContains('section > p', 'authenticator app');
 
         // The link works only once, and the new passkey signs in.
         $this->client->request('GET', self::BASE.$path);
