@@ -4,33 +4,53 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0f4c5c">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/favicon.ico" sizes="48x48">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon-180.png">
     <title>{% block title %}Curator console{% endblock %} · Aloha Directory</title>
     <link rel="stylesheet" href="/assets/console.css">
     <script src="/assets/passkey.js" defer></script>
 </head>
-<body>
+<body class="{{ app.user ? 'has-user' : 'signed-out' }}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
-    <a class="brand" href="{{ path('console_queue') }}">Aloha Directory <span>curators</span></a>
-    {% if app.user %}
-        <nav aria-label="Console">
-            <a href="{{ path('console_queue') }}">Queue</a>
-            <a href="{{ path('console_servers') }}">Servers</a>
-            <a href="{{ path('console_providers') }}">Search providers</a>
-            <a href="{{ path('console_complaints') }}">Complaints</a>
-            <a href="{{ path('console_lists') }}">List builds</a>
-            <a href="{{ path('console_fairness') }}">Fairness</a>
-            <a href="{{ path('console_blocklist') }}">Block list</a>
-            <a href="{{ path('console_audit') }}">Audit log</a>
-            {% if is_granted('ROLE_ADMIN') %}<a href="{{ path('console_curators') }}">Curators</a>{% endif %}
-            <a href="{{ path('console_account') }}">Account</a>
+{% if app.user %}
+<div class="shell">
+    <aside class="sidebar">
+        <a class="brand" href="{{ path('console_queue') }}">
+            <img class="brand-mark-img" src="/assets/mark.svg" alt="" width="30" height="30">
+            <span class="brand-text">Aloha Directory<span class="brand-sub">Curator console</span></span>
+        </a>
+        {% set route = app.request.attributes.get('_route')|default('') %}
+        <nav class="console-nav" aria-label="Console">
+            <a href="{{ path('console_queue') }}"{% if route == 'console_queue' %} aria-current="page"{% endif %}>Queue</a>
+            <a href="{{ path('console_servers') }}"{% if route in ['console_servers', 'console_server'] %} aria-current="page"{% endif %}>Servers</a>
+            <a href="{{ path('console_providers') }}"{% if route == 'console_providers' %} aria-current="page"{% endif %}>Search providers</a>
+            <a href="{{ path('console_complaints') }}"{% if route in ['console_complaints', 'console_complaint'] %} aria-current="page"{% endif %}>Complaints</a>
+            <a href="{{ path('console_lists') }}"{% if route in ['console_lists', 'console_list_build'] %} aria-current="page"{% endif %}>List builds</a>
+            <a href="{{ path('console_fairness') }}"{% if route == 'console_fairness' %} aria-current="page"{% endif %}>Fairness</a>
+            <a href="{{ path('console_blocklist') }}"{% if route == 'console_blocklist' %} aria-current="page"{% endif %}>Block list</a>
+            <a href="{{ path('console_audit') }}"{% if route == 'console_audit' %} aria-current="page"{% endif %}>Audit log</a>
+            {% if is_granted('ROLE_ADMIN') %}<a href="{{ path('console_curators') }}"{% if route == 'console_curators' %} aria-current="page"{% endif %}>Curators</a>{% endif %}
+            <a href="{{ path('console_account') }}"{% if route == 'console_account' %} aria-current="page"{% endif %}>Account</a>
         </nav>
-        <form method="post" action="{{ path('console_logout') }}" class="logout">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
-            <button type="submit" class="link">Sign out {{ app.user.displayName }}</button>
-        </form>
-    {% endif %}
+        <div class="sidebar-foot">
+            <p class="user-chip"><span class="avatar" aria-hidden="true">{{ app.user.displayName|first|upper }}</span><span class="user-name">{{ app.user.displayName }}</span></p>
+            <form method="post" action="{{ path('console_logout') }}" class="logout">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                <button type="submit" class="link">Sign out {{ app.user.displayName }}</button>
+            </form>
+        </div>
+    </aside>
+{% else %}
+<header class="topbar">
+    <a class="brand" href="{{ path('console_queue') }}">
+        <img class="brand-mark-img" src="/assets/mark.svg" alt="" width="30" height="30">
+        <span class="brand-text">Aloha Directory<span class="brand-sub">Curator console</span></span>
+    </a>
 </header>
+{% endif %}
+<div class="content-col">
 <main id="main">
     {% for type, messages in app.flashes %}
         {% for message in messages %}
@@ -39,5 +59,9 @@
     {% endfor %}
     {% block content %}{% endblock %}
 </main>
+</div>
+{% if app.user %}
+</div>
+{% endif %}
 </body>
 </html>
