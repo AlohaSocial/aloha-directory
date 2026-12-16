@@ -1,8 +1,9 @@
 {% extends 'console/base.html.twig' %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-<section class="narrow card">
+<section class="narrow card login-card">
     <h1>Sign in</h1>
+    <p class="login-sub">Please sign in with your curator account and passkey.</p>
     {% if expired %}<p class="flash flash-info" role="status">Your session ended. Please sign in again.</p>{% endif %}
     {% if error %}<p class="flash flash-error" role="alert">{{ error }}</p>{% endif %}
     <form method="post" action="{{ path('console_login') }}" class="stack" data-passkey-get="{{ passkey_options }}">

@@ -1,62 +1,66 @@
-/* Aloha Directory: public website. No external resources (CSP: style-src 'self'). */
+/* Aloha Directory: public website. No external resources (CSP: style-src 'self').
+   Brand palette as published in AlohaSocial/Logos: Coral #E8604C · Deep sea #0F4C5C · Sand #FBF4EA. */
 
 :root {
   color-scheme: light dark;
 
-  --bg: #fbf8f3;
+  --bg: #fbf4ea;
   --surface: #ffffff;
-  --surface-2: #f2eee6;
-  --text: #1d2b2f;
-  --muted: #55666a;
-  --border: #ddd6ca;
-  --accent: #0f6e72;
-  --accent-strong: #0a5357;
-  --accent-soft: #dff1ef;
+  --surface-2: #f7efe3;
+  --text: #1c2f37;
+  --muted: #5f7078;
+  --border: #e9dfd1;
+  --accent: #0f4c5c;
+  --accent-strong: #0b3a45;
+  --accent-soft: #e2edf0;
   --on-accent: #ffffff;
-  --warm: #a8421d;
-  --warm-soft: #fde9df;
+  --warm: #b14330;
+  --warm-soft: #fbe3de;
   --sky: #1c5a9c;
   --sky-soft: #e2edfa;
   --ok: #2f7d46;
   --mid: #9a6b00;
-  --low: #b0471f;
-  --danger: #a32222;
-  --danger-soft: #fdeaea;
+  --low: #b14330;
+  --danger: #963a2b;
+  --danger-soft: #fbe3de;
   --success-soft: #e3f3e8;
-  --focus: #e0861a;
-  --shadow: 0 1px 2px rgba(29, 43, 47, 0.06), 0 4px 16px rgba(29, 43, 47, 0.06);
+  --focus: #b14330;
+  --shadow: 0 1px 2px rgb(15 76 92 / 0.06);
 
-  --radius: 14px;
-  --radius-small: 8px;
+  --radius: 10px;
+  --radius-small: 6px;
   --gutter: clamp(1rem, 4vw, 2rem);
+  /* Uniform page widths on every page: outer container and reading column. */
+  --width-page: 72rem;
+  --width-read: 46rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1a1c;
-    --surface: #152427;
-    --surface-2: #1b2e31;
-    --text: #e6efee;
-    --muted: #a9bcbd;
-    --border: #2c4448;
-    --accent: #6fd3cf;
-    --accent-strong: #9ce4e0;
-    --accent-soft: #163b3d;
-    --on-accent: #0b1517;
-    --warm: #ffb08f;
-    --warm-soft: #3d2419;
+    --bg: #0d2029;
+    --surface: #132b35;
+    --surface-2: #17323e;
+    --text: #f4eee4;
+    --muted: #a0b2b9;
+    --border: rgb(255 255 255 / 0.11);
+    --accent: #9ed4e6;
+    --accent-strong: #c4e5f2;
+    --accent-soft: rgb(158 212 230 / 0.14);
+    --on-accent: #0d2029;
+    --warm: #ef7a66;
+    --warm-soft: rgb(232 96 76 / 0.16);
     --sky: #9cc7f5;
     --sky-soft: #1a2c44;
     --ok: #7fd59a;
     --mid: #e9c46a;
-    --low: #ff9f7a;
-    --danger: #ff9b9b;
-    --danger-soft: #3a1a1c;
+    --low: #ef7a66;
+    --danger: #f5917f;
+    --danger-soft: rgb(232 96 76 / 0.16);
     --success-soft: #16301f;
-    --focus: #ffb547;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
+    --focus: #ef7a66;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   }
 }
 
@@ -104,6 +108,11 @@ h1 {
 
 h2 {
   font-size: 1.4rem;
+}
+
+/* Uniform page head: the title sits at the same distance below the header on every page. */
+main h1 {
+  margin-top: 1.25rem;
 }
 
 h3 {
@@ -179,7 +188,7 @@ pre code {
 
 .wrap {
   width: 100%;
-  max-width: 72rem;
+  max-width: var(--width-page);
   margin: 0 auto;
   padding: 0 var(--gutter);
 }
@@ -216,7 +225,7 @@ pre code {
 .lead {
   font-size: 1.15rem;
   color: var(--text);
-  max-width: 44rem;
+  max-width: var(--width-read);
 }
 
 .muted {
@@ -251,10 +260,9 @@ pre code {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.7rem;
   color: var(--text);
-  font-weight: 700;
-  font-size: 1.15rem;
   text-decoration: none;
 }
 
@@ -262,14 +270,47 @@ pre code {
   color: var(--accent);
 }
 
-.brand-mark {
-  width: 1.75rem;
-  height: 1.75rem;
+/* Official Aloha Social wordmark (AlohaSocial/Logos, text as outlines). */
+.brand-logo {
+  display: block;
+  height: 2.05rem;
+  width: auto;
   flex: none;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 120%, var(--accent-soft) 0 45%, transparent 46%),
-    linear-gradient(160deg, #f4a261, var(--accent) 70%);
+}
+
+.brand-logo-on-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .brand-logo {
+    display: none;
+  }
+
+  .brand-logo-on-dark {
+    display: block;
+  }
+}
+
+.brand-divider {
+  width: 1px;
+  height: 1.65rem;
+  flex: none;
+  background: var(--border);
+}
+
+.brand-product {
+  color: var(--accent-strong);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.footer-mark {
+  width: 1.12rem;
+  height: 1.12rem;
+  vertical-align: -0.24em;
+  margin-right: 0.4rem;
 }
 
 .site-nav ul {
@@ -283,22 +324,31 @@ pre code {
 
 .site-nav a {
   display: block;
-  padding: 0.4rem 0.7rem;
-  border-radius: 999px;
+  padding: 0.35rem 0.1rem;
+  margin: 0 0.55rem;
+  border-bottom: 2px solid transparent;
   color: var(--text);
   text-decoration: none;
   font-size: 0.95rem;
 }
 
 .site-nav a:hover {
-  background: var(--surface-2);
-  color: var(--text);
+  border-bottom-color: var(--accent);
+  color: var(--accent-strong);
 }
 
 .site-nav a[aria-current="page"] {
-  background: var(--accent-soft);
+  border-bottom-color: var(--accent);
   color: var(--accent-strong);
   font-weight: 600;
+}
+
+.site-nav li:first-child a {
+  margin-left: 0;
+}
+
+.site-nav li:last-child a {
+  margin-right: 0;
 }
 
 main {
@@ -339,7 +389,7 @@ main {
 /* Shared components */
 
 .prose {
-  max-width: 46rem;
+  max-width: var(--width-read);
 }
 
 .prose ul,
@@ -354,20 +404,27 @@ main {
 .toc ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: baseline;
   list-style: none;
-  margin: 0 0 1.5rem;
+  margin: 0.25rem 0 1.5rem;
   padding: 0;
 }
 
+.toc li + li::before {
+  content: "·";
+  margin: 0 0.55rem;
+  color: var(--muted);
+}
+
 .toc a {
-  display: inline-block;
-  padding: 0.3rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  color: var(--accent-strong);
   text-decoration: none;
-  font-size: 0.9rem;
+  text-underline-offset: 0.2em;
+  font-size: 0.95rem;
+}
+
+.toc a:hover {
+  text-decoration: underline;
 }
 
 .callout {
@@ -375,7 +432,7 @@ main {
   border-left: 4px solid var(--accent);
   border-radius: var(--radius-small);
   padding: 0.85rem 1rem;
-  max-width: 46rem;
+  max-width: var(--width-read);
 }
 
 .panel {
@@ -414,8 +471,8 @@ main {
   font: inherit;
   font-weight: 600;
   padding: 0.6rem 1.2rem;
-  border-radius: 999px;
-  border: 2px solid var(--accent);
+  border-radius: var(--radius-small);
+  border: 1px solid var(--accent);
   background: var(--accent);
   color: var(--on-accent);
   cursor: pointer;
@@ -535,7 +592,7 @@ main {
 /* Server directory */
 
 .intro {
-  padding: 1rem 0 0.5rem;
+  padding: 0 0 0.5rem;
 }
 
 .intro h1 {
@@ -546,6 +603,7 @@ main {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   padding: 1rem 1.25rem;
   margin: 1.5rem 0 1rem;
 }
@@ -570,7 +628,7 @@ textarea {
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--muted);
+  border: 1px solid var(--border);
   border-radius: var(--radius-small);
   padding: 0.55rem 0.7rem;
   width: 100%;
@@ -613,14 +671,12 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1.1rem 1.2rem;
-  box-shadow: var(--shadow);
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .server-card > article:hover,
 .server-card > article:focus-within {
-  border-color: var(--accent);
-  transform: translateY(-2px);
+  border-color: #d9cdba;
 }
 
 .card-head {
@@ -731,19 +787,81 @@ textarea:focus-visible {
   margin: 0.5rem 0 0;
 }
 
-.detail-grid {
+/* Key facts strip: the facts a newcomer decides by, visible without scrolling. */
+.key-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  gap: 1rem;
-  margin: 1.5rem 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.85rem 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1rem 1.25rem;
+  margin: 0 0 1.25rem;
 }
 
-.detail-grid .panel h2 {
-  font-size: 1.1rem;
+.key-facts dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-bottom: 0.1rem;
+}
+
+.key-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.detail-toc {
+  margin-bottom: 0.25rem;
+}
+
+/* Server detail: reading column plus a facts sidebar. On narrow screens the
+   facts come right after the description, before reliability/rules/terms. */
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-areas: "main side";
+  gap: 1.25rem;
+  align-items: start;
+  margin-top: 1.25rem;
+}
+
+.detail-main {
+  grid-area: main;
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.detail-side {
+  grid-area: side;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.detail-layout .panel > h2 {
+  font-size: 1.15rem;
+}
+
+.detail-side .facts {
+  gap: 0.65rem;
+}
+
+.detail-side .facts > div {
+  grid-template-columns: 1fr;
+  gap: 0.08rem;
+}
+
+@media (max-width: 56rem) {
+  .detail-layout {
+    grid-template-columns: 1fr;
+    grid-template-areas: "side" "main";
+  }
 }
 
 .rules {
-  max-width: 46rem;
+  max-width: var(--width-read);
   padding-left: 1.6rem;
 }
 
@@ -777,6 +895,7 @@ textarea:focus-visible {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   margin: 0 0 0.75rem;
 }
 
@@ -837,8 +956,9 @@ textarea:focus-visible {
   overflow-x: auto;
   margin: 0 0 1.25rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 table {
@@ -921,9 +1041,11 @@ code.key {
 }
 
 .stats > div {
-  background: var(--surface-2);
-  border-radius: var(--radius-small);
-  padding: 0.6rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0.75rem 0.9rem;
 }
 
 .stats dt {
@@ -951,7 +1073,7 @@ code.key {
 /* Report form */
 
 .report-form {
-  max-width: 40rem;
+  max-width: var(--width-read);
   margin-top: 1.5rem;
 }
 
@@ -992,7 +1114,7 @@ code.key {
   border-radius: var(--radius);
   padding: 1rem 1.25rem;
   margin: 1rem 0 1.5rem;
-  max-width: 40rem;
+  max-width: var(--width-read);
 }
 
 .notice h2 {
@@ -1098,7 +1220,7 @@ code.key {
 
 /* --- Reliability section of server pages ------------------------------------------------- */
 .reliability .uptime { margin: 1rem 0; }
-.reliability .uptime svg { display: block; width: 100%; max-width: 760px; height: 64px; }
+.reliability .uptime svg { display: block; width: 100%; max-width: var(--width-read); height: 64px; }
 .reliability .up-good { fill: var(--ok); }
 .reliability .up-ok { fill: var(--mid); }
 .reliability .up-bad { fill: var(--danger); }

@@ -6,7 +6,9 @@
     <meta name="color-scheme" content="light dark">
     <meta name="description" content="{% block description %}The Aloha Directory lists curated Aloha servers, with the rules they follow and how they are reviewed.{% endblock %}">
     <title>{% block title %}Aloha Directory{% endblock %}</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230f7c80'/%3E%3Cpath d='M6 19c3-3 6-3 10 0s7 3 10 0' stroke='%23fff' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/favicon.ico" sizes="48x48">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon-180.png">
     <link rel="stylesheet" href="/assets/site.css">
     <script src="/assets/site.js" defer></script>
 </head>
@@ -16,8 +18,10 @@
     <header class="site-header">
         <div class="wrap header-inner">
             <a class="brand" href="/">
-                <span class="brand-mark" aria-hidden="true"></span>
-                <span class="brand-name">Aloha Directory</span>
+                <img class="brand-logo" src="/assets/logo-horizontal.svg" alt="Aloha Social" width="164" height="34">
+                <img class="brand-logo brand-logo-on-dark" src="/assets/logo-horizontal-on-dark.svg" alt="" width="164" height="34">
+                <span class="brand-divider" aria-hidden="true"></span>
+                <span class="brand-product">Directory</span>
             </a>
             <nav class="site-nav" aria-label="Main">
                 <ul>
@@ -43,6 +47,7 @@
     <footer class="site-footer">
         <div class="wrap footer-inner">
             <p>
+                <img class="footer-mark" src="/assets/mark.svg" alt="" width="18" height="18">
                 Lists signed with Ed25519.
                 {% if list_serial is defined and list_serial is not null %}
                     Server list serial <strong>{{ list_serial }}</strong>{% if list_issued_at is defined and list_issued_at is not null %}, issued {{ list_issued_at }}{% endif %}.
