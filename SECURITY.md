@@ -17,7 +17,7 @@ The worst outcome is a malicious server in the published list, sending newcomers
 **Getting into the list**
 - Domain control is proven with an HTTPS challenge, and nodeinfo must name Aloha.
 - Automatic checks run every hour.
-- One curator decides, and the decision is written to the audit log with its reason. Listing an application needs that curator's own complete review. A curator with a declared conflict of interest is excluded from every decision about that server. An admin's own conflict can only be removed by another admin.
+- One curator decides, and the decision is written to the audit log with its reason. Listing an application needs that curator's own complete review. A curator with a declared conflict of interest is excluded from every decision about that server. They can still read the server and its complaints, but not who sent a complaint. An admin's own conflict can only be removed by another admin.
 - Reviews record a fingerprint of the reviewed profile (terms, jurisdiction, operator, moderation). A server cannot be listed with a profile that changed after the review. Resuming a paused server never approves profile changes that are waiting for review.
 - Decisions take effect at once, so a server cannot withdraw to escape a delisting.
 - Any single curator can pause a server immediately. A pause, or a server failing its checks, leaves the list within a minute.
@@ -41,7 +41,7 @@ The worst outcome is a malicious server in the published list, sending newcomers
 
 **Curator console**
 - One-step sign-in with password and a **passkey** (WebAuthn), or a single-use recovery code if the device is lost. Passkeys are bound to the directory's origin, so they cannot be phished. User verification (biometrics or PIN) is required. Challenges are stored server-side and used once. Credentials are discoverable, so sign-in never reveals which e-mail addresses belong to curators. The second factor is checked only after the password, so nobody without the password can burn recovery codes.
-- Failed sign-ins are throttled per IP, per account and IP, and per account alone (20 per hour).
+- Sign-ins are throttled per IP (50 per 15 minutes) and per account and IP (5 per 15 minutes); beyond those, attempts are refused. Per account alone they are limited to 20 per hour, from all addresses together. Beyond that, the correct password with a valid passkey or recovery code still gets in, so a stranger who knows a curator's e-mail address cannot lock the curator out. Every other attempt fails with the same message, whichever part was wrong, so someone with the password learns nothing from guessing recovery codes (about 59 bits each) over many addresses.
 - Adding a passkey needs the password and an existing passkey (or a recovery code). Removing one needs the same, and the last passkey cannot be removed. Curators get an e-mail for every added or removed passkey.
 - Recovery codes are stored as keyed hashes; new codes need a passkey. Password checks in the account forms are limited to 20 per hour per curator, so a stolen session cannot be used to guess the password.
 - Sessions are short (30 minutes idle, 8 hours at most), stored in the database, and SameSite=Strict.

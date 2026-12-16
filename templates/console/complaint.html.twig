@@ -3,13 +3,14 @@
 {% block title %}Complaint about {{ complaint.server.domain }}{% endblock %}
 {% block content %}
 <h1>Complaint about <a href="{{ path('console_server', {domain: complaint.server.domain}) }}">{{ complaint.server.domain }}</a></h1>
+{% if conflict %}<p class="flash flash-error" role="alert">You declared a conflict of interest for this server ({{ conflict.note }}). You can read the complaint, but not see who sent it or act on it.</p>{% endif %}
 <section class="card">
     <dl class="facts">
         <dt>Category</dt><dd>{{ categories[complaint.category] ?? complaint.category }}</dd>
         <dt>Status</dt><dd>{{ complaint.status.value }}{% if complaint.closedBy %} by {{ complaint.closedBy.displayName }}{% endif %}</dd>
         <dt>Received</dt><dd>{{ m.date(complaint.createdAt) }}</dd>
         <dt>Shared with admin</dt><dd>{{ m.date(complaint.sharedAt) }}</dd>
-        <dt>Reporter contact</dt><dd>{{ complaint.reporterEmail ?? 'not given (or removed after retention)' }} <span class="muted">— never shown to the admin</span></dd>
+        {% if not conflict %}<dt>Reporter contact</dt><dd>{{ complaint.reporterEmail ?? 'not given (or removed after retention)' }} <span class="muted">— never shown to the admin</span></dd>{% endif %}
     </dl>
     <h2>Text</h2>
     <p class="pre">{{ complaint.body }}</p>
@@ -26,7 +27,7 @@
     {% else %}<p class="empty">No messages yet.</p>{% endfor %}
 </section>
 
-{% if complaint.status.open %}
+{% if complaint.status.open and not conflict %}
 <section class="card">
     <h2>Actions</h2>
     {% if complaint.status.value == 'open' %}
