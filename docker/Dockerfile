@@ -1,5 +1,5 @@
 # Aloha Directory — production image (PHP-FPM). See docker/compose.yaml.
-FROM php:8.4-fpm-alpine AS runtime
+FROM php:8.6-fpm-alpine AS runtime
 
 RUN apk add --no-cache icu-libs libwebp libpng libjpeg-turbo freetype git tini \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libwebp-dev libpng-dev libjpeg-turbo-dev freetype-dev \
