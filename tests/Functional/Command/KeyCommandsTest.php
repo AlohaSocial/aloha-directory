@@ -223,7 +223,9 @@ final class KeyCommandsTest extends ConsoleCommandTestCase
         $current = $this->scratchFile($dir, 'keys-5.json', $this->signedKeySet(5));
         self::assertSame(0, $this->console('app:keys:install', ['file' => $current])[0]);
         $this->assertInstallFails($this->scratchFile($dir, 'keys-4.json', $this->signedKeySet(4)), 'replay');
-        $this->assertInstallFails($current, 'replay');
+        $this->assertInstallFails($this->scratchFile($dir, 'other-5.json', $this->signedKeySet(5, [['kid' => 'other', 'public_key' => TestKeys::encode(TestKeys::random()[1]), 'status' => 'active']])), 'replay');
+        // The very same key set only writes its file again (tests/Functional/OutputRecoveryTest.php).
+        self::assertSame(0, $this->console('app:keys:install', ['file' => $current])[0]);
         self::assertFileEquals($current, $published);
         self::assertCount(1, $this->em->getRepository(ListBuild::class)->findBy(['list' => 'keys']));
         self::assertCount(1, $this->auditEntries('keys.installed'));

@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Audit\AuditChain;
 use App\Entity\Server;
 use App\Enum\ServerState;
+use App\Lists\KeySetService;
 use App\Lists\ListBuilder;
 use App\Lists\MirrorPusher;
 use App\Media\MediaFetcher;
@@ -39,6 +40,7 @@ final class Ticker
         private readonly AuditChain $auditChain,
         private readonly ManagerRegistry $doctrine,
         private readonly LoggerInterface $logger,
+        private readonly KeySetService $keySets,
     ) {
     }
 
@@ -72,9 +74,16 @@ final class Ticker
 
             $media = 0;
             try {
+                // The output directory was lost or moved: publish everything again, not only the lists.
+                $restored = $this->keySets->restoreIfMissing();
+                if ($restored || $force) {
+                    $this->media->requeueMissing();
+                    $this->auditChain->restoreMissingHeads();
+                    $renderSite = $renderSite || $restored;
+                }
                 $media = $this->media->processPending();
             } catch (\Throwable $e) {
-                $this->logger->error('Pending logos and banners could not be processed.', ['exception' => $e]);
+                $this->logger->error('Pending images or missing files could not be processed.', ['exception' => $e]);
                 $this->recover();
             }
 

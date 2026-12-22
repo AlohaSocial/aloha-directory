@@ -268,19 +268,7 @@ final class ServerLifecycle
             $server->pendingProfile = null;
         }
 
-        foreach (['logo' => 'logo_url', 'banner' => 'banner_url'] as $kind => $field) {
-            $newUrl = $profile['identity'][$field] ?? null;
-            if ($newUrl !== ($previous['identity'][$field] ?? null)) {
-                $pending = $server->mediaPending ?? [];
-                if (null === $newUrl) {
-                    unset($pending[$kind]);
-                    'logo' === $kind ? $server->logoHash = null : $server->bannerHash = null;
-                } else {
-                    $pending[$kind] = $newUrl;
-                }
-                $server->mediaPending = [] === $pending ? null : $pending;
-            }
-        }
+        $this->requestMedia($server, $previous['identity'] ?? [], $profile['identity'] ?? []);
 
         if (null !== $contactEmail) {
             if (!EmailAddress::isValid($contactEmail)) {
@@ -299,6 +287,39 @@ final class ServerLifecycle
         }
 
         return ['pending_review' => $pendingReview, 'changed_groups' => $reviewedChanged];
+    }
+
+    /**
+     * Queues the logo and banner for fetching when their URL changed, or when the last attempts to
+     * fetch them failed for good and the server sends its profile again.
+     *
+     * @param array<string, mixed> $before identity group before the change
+     * @param array<string, mixed> $after
+     */
+    public function requestMedia(Server $server, array $before, array $after): void
+    {
+        $pending = $server->mediaPending ?? [];
+        $gaveUp = [] === $pending && null !== $server->mediaError;
+        $requested = false;
+        foreach (['logo' => 'logo_url', 'banner' => 'banner_url'] as $kind => $field) {
+            $url = $after[$field] ?? null;
+            $hash = 'logo' === $kind ? $server->logoHash : $server->bannerHash;
+            if ($url === ($before[$field] ?? null) && !($gaveUp && null !== $url && null === $hash)) {
+                continue;
+            }
+            $requested = true;
+            if (null === $url) {
+                unset($pending[$kind]);
+                'logo' === $kind ? $server->logoHash = null : $server->bannerHash = null;
+            } else {
+                $pending[$kind] = $url;
+            }
+        }
+        if ($requested) {
+            $server->mediaPending = [] === $pending ? null : $pending;
+            $server->mediaAttempts = 0;
+            $server->mediaRetryAt = null;
+        }
     }
 
     // ---------------------------------------------------------------------------------------

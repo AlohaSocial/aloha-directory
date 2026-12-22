@@ -131,8 +131,10 @@ A listed server that becomes blocked is paused by the next hourly check.
   - `config.php`;
   - the list key files.
 
-  The output directory can be regenerated with `bin/console app:tick --force --site`.
+  The **output directory** needs no backup: when its files are gone, the next minute job writes them again. It takes `keys.json` and the audit heads from the database (after checking their signatures), signs new lists, renders the website, and fetches the logos and banners from the servers again, 20 servers per minute. `bin/console app:tick --force` does the same for files that are missing one by one. Only the files of images that no server uses any more are lost.
 - **After restoring an old database**, serials still only go up. A serial is `max(previous + 1, current Unix time)`, so a restored database can never publish a serial that clients have already seen.
+- **If a `keys.json` was installed after that backup was made**, install the newest one again with `bin/console app:keys:install`, so a key you revoked since then does not come back. Installing the key set that is on record already is allowed and only writes its file.
+- **If the backup is from the same day**, the audit head published that day may name entries that the database lost. `app:maintenance` keeps the published file, tells the curators once, and publishes the next head the day after.
 
 ## Failure handling (concept 13.7)
 

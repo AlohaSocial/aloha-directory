@@ -107,12 +107,14 @@ final class ServerRepository extends ServiceEntityRepository
     }
 
     /**
-     * @return list<Server>
+     * @return list<Server> servers whose images should be fetched now, the longest waiting first
      */
-    public function findWithPendingMedia(int $limit): array
+    public function findWithPendingMedia(int $limit, \DateTimeImmutable $now): array
     {
         return $this->createQueryBuilder('s')
             ->where('s.mediaPending IS NOT NULL')
+            ->andWhere('s.mediaRetryAt IS NULL OR s.mediaRetryAt <= :now')->setParameter('now', $now)
+            ->orderBy('s.mediaRetryAt', \SortDirection::Ascending)
             ->setMaxResults($limit)
             ->getQuery()->getResult();
     }

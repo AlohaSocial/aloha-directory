@@ -234,7 +234,43 @@ final class AuditChain
     }
 
     /**
+     * Writes the files of published heads that are missing, for example because the output directory
+     * was lost. Only heads whose signature verifies are written, and no existing file is touched.
+     *
+     * @return int the number of files written
+     */
+    public function restoreMissingHeads(): int
+    {
+        $written = 0;
+        $trusted = null;
+        $latest = null;
+        foreach ($this->em->getRepository(AuditHead::class)->findBy([], ['day' => 'ASC']) as $head) {
+            $latest = $head;
+            if (is_file($this->headFile($head->day))) {
+                continue;
+            }
+            if (null !== $this->checkHead($head, $trusted ??= $this->trustedListKeys())) {
+                continue; // verify() reports it
+            }
+            AtomicFileWriter::write($this->headFile($head->day), $head->envelope);
+            ++$written;
+        }
+        if ($written > 0 && null !== $latest && is_file($this->headFile($latest->day))) {
+            AtomicFileWriter::write(\dirname($this->headFile($latest->day)).'/latest.json', $latest->envelope);
+        }
+
+        return $written;
+    }
+
+    /**
      * Signs and publishes today's head, once per day.
+     *
+     * The file is written before the database record, and a file that exists is never replaced: it
+     * may have been read by others. That happens when the database was restored to an earlier point
+     * of the same day. If the chain still contains the published head, the record is taken from the
+     * file; otherwise it stays as published, the next head is tomorrow's, and the curators are told.
+     *
+     * @throws AuditHeadConflict when a head of today is published that the chain does not contain
      */
     public function publishHead(): ?AuditHead
     {
@@ -253,18 +289,37 @@ final class AuditChain
             'hash' => $head['hash'],
             'issued_at' => $now->format('Y-m-d\TH:i:s\Z'),
         ];
+        $file = $this->headFile($day);
+        if (is_file($file)) {
+            return $this->adoptPublishedHead($day, (string) file_get_contents($file));
+        }
         $envelope = SignedEnvelope::build($payload, $this->signer->sign(...));
+        AtomicFileWriter::write($file, $envelope['json']);
+        AtomicFileWriter::write(\dirname($file).'/latest.json', $envelope['json']);
         $record = new AuditHead($day, (string) $head['seq'], $head['hash'], $now, $envelope['json']);
         $this->em->persist($record);
         $this->em->flush();
 
-        // Head files are written once and never replaced.
-        $file = $this->headFile($day);
-        if (is_file($file)) {
-            throw new \RuntimeException(\sprintf('%s exists already; audit heads are never overwritten.', $file));
+        return $record;
+    }
+
+    private function adoptPublishedHead(string $day, string $envelope): AuditHead
+    {
+        try {
+            $payload = (new ListVerifier([]))->verifySignedDocument($envelope, $this->trustedListKeys());
+            $issuedAt = new \DateTimeImmutable((string) ($payload['issued_at'] ?? ''));
+        } catch (\Exception $e) {
+            throw new AuditHeadConflict(\sprintf('The published audit head of %s has no record in the database, and the file does not verify: %s', $day, $e->getMessage()), 0, $e);
         }
-        AtomicFileWriter::write($file, $envelope['json']);
-        AtomicFileWriter::write(\dirname($file).'/latest.json', $envelope['json']);
+        $seq = (int) ($payload['seq'] ?? 0);
+        $hash = (string) ($payload['hash'] ?? '');
+        $inChain = $this->db->fetchOne('SELECT chain_hash FROM audit_log WHERE chain_seq = ?', [$seq]);
+        if (($payload['kind'] ?? null) !== 'audit-head' || ($payload['day'] ?? null) !== $day || $inChain !== $hash) {
+            throw new AuditHeadConflict(\sprintf('The published audit head of %s (entry %d) is not part of the audit chain in the database.', $day, $seq));
+        }
+        $record = new AuditHead($day, (string) $seq, $hash, $issuedAt, $envelope);
+        $this->em->persist($record);
+        $this->em->flush();
 
         return $record;
     }
