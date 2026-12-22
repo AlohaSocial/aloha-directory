@@ -13,6 +13,7 @@ use App\Repository\CuratorRepository;
 use App\Service\AuditLogger;
 use App\Service\Notifier;
 use App\Service\DirectorySettings;
+use App\Validation\EmailAddress;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
@@ -50,7 +51,7 @@ final class CuratorAccounts
     public function invite(?Curator $admin, string $email, string $displayName, bool $asAdmin): string
     {
         $email = mb_strtolower(trim($email));
-        if (false === filter_var($email, \FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 180) {
+        if (!EmailAddress::isValid($email) || mb_strlen($email) > 180) {
             throw new CurationException('Enter a valid e-mail address.');
         }
         $displayName = trim($displayName);

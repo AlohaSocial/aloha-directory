@@ -20,6 +20,7 @@ use App\Net\DomainName;
 use App\Net\FetchException;
 use App\Net\SafeHttpClient;
 use App\Repository\ServerRepository;
+use App\Validation\EmailAddress;
 use App\Validation\ProfileValidator;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -73,7 +74,7 @@ final class ServerLifecycle
         } catch (\InvalidArgumentException) {
             throw new ApiProblem(422, 'invalid_public_key', 'public_key must be a base64url-encoded 32-byte Ed25519 public key.');
         }
-        if (null !== $adminEmail && (\strlen($adminEmail) > 254 || false === filter_var($adminEmail, \FILTER_VALIDATE_EMAIL))) {
+        if (null !== $adminEmail && !EmailAddress::isValid($adminEmail)) {
             throw new ApiProblem(422, 'invalid_contact', 'contact_email must be an e-mail address.');
         }
         $now = $this->clock->now();
@@ -282,7 +283,7 @@ final class ServerLifecycle
         }
 
         if (null !== $contactEmail) {
-            if (\strlen($contactEmail) > 254 || false === filter_var($contactEmail, \FILTER_VALIDATE_EMAIL)) {
+            if (!EmailAddress::isValid($contactEmail)) {
                 throw new ApiProblem(422, 'invalid_contact', 'contact_email must be an e-mail address.');
             }
             $server->adminEmail = mb_strtolower($contactEmail);

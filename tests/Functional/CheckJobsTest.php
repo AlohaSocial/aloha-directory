@@ -10,6 +10,8 @@ use App\Entity\ServerCheck;
 use App\Repository\ServerRepository;
 use App\Service\SystemStateStore;
 use App\Tests\Support\ConsoleCommandTestCase;
+use Doctrine\ORM\Event\PrePersistEventArgs;
+use Doctrine\ORM\Events;
 use Psr\Log\AbstractLogger;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -58,25 +60,44 @@ final class CheckJobsTest extends ConsoleCommandTestCase
         self::assertNotNull($this->systemState(SystemStateStore::LAST_CHECK_RUN), 'the run counts as a run');
     }
 
-    public function testTheRunStopsWhenAFailureClosedTheEntityManager(): void
+    public function testAFailureThatClosesTheEntityManagerDoesNotStopTheRun(): void
     {
         $this->enrolServer('a.example.org');
         $this->enrolServer('b.example.org');
+        // Applying the results of the first server fails inside the transaction.
+        $breaker = new class {
+            public function prePersist(PrePersistEventArgs $args): void
+            {
+                $object = $args->getObject();
+                if ($object instanceof ServerCheck && 'a.example.org' === $object->server->domain) {
+                    throw new \RuntimeException('Simulated failure.');
+                }
+            }
+        };
+        $this->em->getEventManager()->addEventListener(Events::prePersist, $breaker);
+
+        [$exit, $output] = $this->runCheckCommand();
+        $this->em->getEventManager()->removeEventListener(Events::prePersist, $breaker);
+
+        self::assertSame(1, $exit);
+        self::assertSame('Checked 2 servers, 1 failures.', $output);
+        self::assertCount(1, $this->logs);
+        self::assertSame('Checking a server failed.', $this->logs[0]['message']);
+        self::assertSame([], $this->checksOf('a.example.org'), 'the failed transaction was rolled back');
+        self::assertNotEmpty($this->checksOf('b.example.org'), 'the next server is checked with a new entity manager');
+        self::assertNotNull($this->systemState(SystemStateStore::LAST_CHECK_RUN));
+    }
+
+    public function testAFailingMailDoesNotUndoACheck(): void
+    {
+        $this->enrolServer('a.example.org');
         // Sending the abuse-contact test mail fails inside the transaction that applies the results.
         static::getContainer()->get('event_dispatcher')->addListener(MessageEvent::class, static function (): void {
             throw new \RuntimeException('The mail queue is full.');
         });
 
-        [$exit, $output] = $this->runCheckCommand();
-
-        self::assertSame(1, $exit);
-        self::assertSame('', $output, 'it stops at once, without a summary');
-        self::assertCount(1, $this->logs, 'the second server is not attempted with a closed entity manager');
-        self::assertSame('Checking a server failed.', $this->logs[0]['message']);
-        self::assertFalse($this->em->isOpen());
-        $connection = $this->em->getConnection();
-        self::assertSame(0, (int) $connection->fetchOne('SELECT COUNT(*) FROM server_check'), 'the failed transaction was rolled back');
-        self::assertFalse($connection->fetchOne('SELECT value FROM system_state WHERE name = ?', [SystemStateStore::LAST_CHECK_RUN]));
+        self::assertSame([0, 'Checked 1 servers, 0 failures.'], $this->runCheckCommand());
+        self::assertNotEmpty($this->checksOf('a.example.org'));
     }
 
     public function testQueuedChecksOfServersThatLeftAreDropped(): void
@@ -120,7 +141,7 @@ final class CheckJobsTest extends ConsoleCommandTestCase
         \assert($queue instanceof TransportInterface);
         $bus = $container->get('messenger.default_bus');
         \assert($bus instanceof MessageBusInterface);
-        $command = new CheckCommand($container->get(ServerRepository::class), $container->get(Checker::class), $this->em, $bus, $container->get(SystemStateStore::class), $logger, $queue);
+        $command = new CheckCommand($container->get(ServerRepository::class), $container->get(Checker::class), $this->em, $bus, $container->get(SystemStateStore::class), $logger, $queue, $container->get('doctrine'));
 
         $output = new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE);
         $exit = $command(new SymfonyStyle(new ArrayInput([]), $output), null, true);
