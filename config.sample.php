@@ -121,6 +121,7 @@ return [
         // 'heartbeat_retention_days' => 90,
         // 'admin_contact_retention_days' => 365,  // after withdrawal or delisting
         // 'reporter_contact_retention_days' => 90, // after a complaint is closed
+        // 'list_build_full_days' => 14,           // every build; after that, the last one of each day
         // 'list_build_retention_days' => 3650,
 
         // Monitoring alarms (concept 13.8)
@@ -128,6 +129,7 @@ return [
         // 'alarm_list_age_hours' => 26,
         // 'alarm_change_pending_minutes' => 10,
         // 'alarm_list_size_percent' => 75,       // of list_max_bytes
+        // 'alarm_keys_expiry_days' => 45,        // before keys.json expires
 
         // Anonymous endpoints, per IP address and hour
         // 'enrol_per_ip_hour' => 10,
@@ -135,9 +137,11 @@ return [
 
         // Messages from one server to the curators (comments and complaint responses), per day
         // 'messages_per_server_day' => 20,
+        // Changed profiles from one server, per day
+        // 'profile_changes_per_server_day' => 50,
 
         // Curator console
-        // 'session_idle_minutes' => 30,
+        // 'session_idle_minutes' => 30,          // at most 1440 (a day)
         // 'session_absolute_hours' => 8,
     ],
 

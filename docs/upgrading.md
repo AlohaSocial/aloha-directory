@@ -84,6 +84,12 @@ With **two application hosts**, run steps 2 and 4 on each host, but step 3 (migr
 - With Docker, `compose.yaml` has the new command; `up -d` is enough.
 - On a server, change `aloha-directory-worker.service`: `ExecStart=… messenger:consume verify mail media checks …`, and add your `output_dir` to `ReadWritePaths`. Then `systemctl daemon-reload` and restart the worker.
 
+**22 December 2026: other changes.**
+
+- **Docker:** the database password no longer falls back to `change-me`. If you never created `docker/.env`, your database uses that password: change it in MariaDB (`ALTER USER 'directory'@'%' IDENTIFIED BY '…'`) and write the new one to `docker/.env` ([installation.md](installation.md#installing-with-docker), step 3).
+- **nginx on a server:** copy the `gzip` settings, the four `map $status` blocks and the `Cache-Control` lines from [`docker/nginx.conf`](../docker/nginx.conf). Before, a missing logo could be cached as missing for a year.
+- **The first `app:maintenance`** thins out old list builds, so it can take longer than usual.
+
 ## Database migrations
 
 Migrations live in `migrations/` and run in order; each version brings the ones it needs. They only move forward.

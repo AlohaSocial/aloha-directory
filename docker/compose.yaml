@@ -1,6 +1,7 @@
 # Aloha Directory — run locally or on a single host:
 #
 #   cp config.sample.php config.php        # adjust (README: "Running with Docker")
+#   echo "DIRECTORY_DB_PASSWORD=$(openssl rand -hex 24)" > docker/.env
 #   docker compose -f docker/compose.yaml up -d --build
 #   docker compose -f docker/compose.yaml exec app bin/console app:curator:invite you@example.org "Your Name" --admin
 #
@@ -14,7 +15,7 @@ services:
     environment:
       MARIADB_DATABASE: directory
       MARIADB_USER: directory
-      MARIADB_PASSWORD: ${DIRECTORY_DB_PASSWORD:-change-me}
+      MARIADB_PASSWORD: ${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}
       MARIADB_RANDOM_ROOT_PASSWORD: "1"
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--log-bin=binlog", "--binlog-format=ROW", "--expire-logs-days=8"]
     healthcheck:
@@ -29,8 +30,8 @@ services:
     restart: unless-stopped
     environment:
       RUN_MIGRATIONS: "1"
-      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
-      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory
+      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory
       DIRECTORY_OUTPUT_DIR: /srv/www
     volumes:
       - ../config.php:/app/config.php:ro
@@ -46,8 +47,8 @@ services:
     entrypoint: ["/sbin/tini", "--"]
     command: ["crond", "-f", "-l", "8"]
     environment:
-      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
-      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory
+      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory
       DIRECTORY_OUTPUT_DIR: /srv/www
     volumes:
       - ../config.php:/app/config.php:ro
@@ -63,8 +64,8 @@ services:
     restart: unless-stopped
     command: ["php", "/app/bin/console", "messenger:consume", "verify", "mail", "media", "checks", "--time-limit=3600", "--memory-limit=256M", "--no-interaction"]
     environment:
-      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
-      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory
+      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory
       DIRECTORY_OUTPUT_DIR: /srv/www
     volumes:
       - ../config.php:/app/config.php:ro
@@ -78,8 +79,8 @@ services:
     restart: unless-stopped
     command: ["php", "/app/bin/console", "messenger:consume", "checks", "--time-limit=3600", "--memory-limit=256M", "--no-interaction"]
     environment:
-      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
-      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory
+      DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+      LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:?set it in docker/.env, see docs/installation.md}@db:3306/directory
       DIRECTORY_OUTPUT_DIR: /srv/www
     volumes:
       - ../config.php:/app/config.php:ro

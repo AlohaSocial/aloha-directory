@@ -164,6 +164,7 @@ final class OperationsCommandsTest extends ConsoleCommandTestCase
         $this->console('app:check');
         $this->runJobs();
         $this->clock->sleep(60);
+        $this->console('app:maintenance');
         $this->console('app:tick');
 
         self::assertSame([0, '[OK] No alarms.'], $this->console('app:monitor'));

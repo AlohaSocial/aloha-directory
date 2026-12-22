@@ -238,12 +238,7 @@ final class ServerLifecycle
         $now = $this->clock->now();
         $previous = $server->profile ?? [];
 
-        $changed = [];
-        foreach ([...ProfileValidator::REVIEWED_GROUPS, ...ProfileValidator::LIVE_GROUPS] as $group) {
-            if (($previous[$group] ?? null) !== ($profile[$group] ?? null)) {
-                $changed[] = $group;
-            }
-        }
+        $changed = $this->changedGroups($previous, $profile);
         $reviewedChanged = array_values(array_intersect($changed, ProfileValidator::REVIEWED_GROUPS));
 
         $approved = null !== $server->approvedProfile && \in_array($server->state, [ServerState::Listed, ServerState::Paused], true);
@@ -287,6 +282,30 @@ final class ServerLifecycle
         }
 
         return ['pending_review' => $pendingReview, 'changed_groups' => $reviewedChanged];
+    }
+
+    /**
+     * Whether this profile changes anything, compared with the last one the server sent.
+     *
+     * @param array<string, mixed> $profile validated profile
+     */
+    public function changesProfile(Server $server, array $profile): bool
+    {
+        return [] !== $this->changedGroups($server->pendingProfile ?? $server->profile ?? [], $profile);
+    }
+
+    /**
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     *
+     * @return list<string>
+     */
+    private function changedGroups(array $before, array $after): array
+    {
+        return array_values(array_filter(
+            [...ProfileValidator::REVIEWED_GROUPS, ...ProfileValidator::LIVE_GROUPS],
+            static fn (string $group): bool => ($before[$group] ?? null) !== ($after[$group] ?? null),
+        ));
     }
 
     /**

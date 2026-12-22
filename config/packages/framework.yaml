@@ -13,7 +13,9 @@ framework:
         cookie_httponly: true
         cookie_samesite: strict
         cookie_lifetime: 0
-        gc_maxlifetime: 1800
+        # How long an unused session is stored. SessionTimeoutSubscriber ends it earlier, after
+        # session_idle_minutes; with a shorter time here, that setting could only be lowered.
+        gc_maxlifetime: 86400
 
     http_client:
         default_options:

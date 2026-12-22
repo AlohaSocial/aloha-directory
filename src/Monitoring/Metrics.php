@@ -6,11 +6,13 @@ namespace App\Monitoring;
 
 use App\Audit\AuditChain;
 use App\Entity\ListState;
+use App\Enum\ListName;
 use App\Enum\ServerState;
 use App\Lists\ListBuilder;
 use App\Lists\ListSizeLimiter;
 use App\Repository\ComplaintRepository;
 use App\Repository\HeartbeatRepository;
+use App\Repository\ListBuildRepository;
 use App\Repository\ServerRepository;
 use App\Service\DirectorySettings;
 use App\Service\SystemStateStore;
@@ -36,6 +38,7 @@ final class Metrics
         private readonly ClockInterface $clock,
         private readonly AuditChain $auditChain,
         private readonly ListSizeLimiter $size,
+        private readonly ListBuildRepository $builds,
     ) {
     }
 
@@ -95,6 +98,8 @@ final class Metrics
             'counters' => $this->state->counters(),
             'last_tick_age_seconds' => $this->ageOf(SystemStateStore::LAST_TICK),
             'last_check_age_seconds' => $this->ageOf(SystemStateStore::LAST_CHECK_RUN),
+            'last_maintenance_age_seconds' => $this->ageOf(SystemStateStore::LAST_MAINTENANCE),
+            'keys_expire_in_seconds' => $this->keysExpireIn($now),
             'fairness' => $this->stateJson(SystemStateStore::FAIRNESS),
             'queues' => $this->queues(),
             'audit_unsealed' => $this->auditChain->backlog(),
@@ -141,6 +146,15 @@ final class Metrics
         if (null === $m['last_check_age_seconds'] || $m['last_check_age_seconds'] > 3 * 3600) {
             $alarms[] = 'The checker (app:check) has not run for more than 3 hours.';
         }
+        if (null === $m['last_maintenance_age_seconds'] || $m['last_maintenance_age_seconds'] > 2 * 86400) {
+            $alarms[] = 'The daily job (app:maintenance) has not completed for more than 2 days.';
+        }
+        $left = $m['keys_expire_in_seconds'];
+        if (null !== $left && $left <= 0) {
+            $alarms[] = 'keys.json or its last list key has expired. Install a new key set (docs/operations.md, "Renewing keys.json").';
+        } elseif (null !== $left && $left < 86400 * $this->settings->int('alarm_keys_expiry_days')) {
+            $alarms[] = \sprintf('keys.json or its last list key expires in %d days. Sign and install a new key set (docs/operations.md, "Renewing keys.json").', intdiv($left, 86400));
+        }
 
         foreach (['verify' => 600, 'mail' => 900, 'media' => 7200, 'checks' => 7200] as $queue => $limit) {
             $age = $m['queues'][$queue]['oldest_seconds'] ?? 0;
@@ -167,6 +181,28 @@ final class Metrics
         }
 
         return $alarms;
+    }
+
+    /**
+     * Until the key set expires, or, if earlier, the last of its active keys (not_after): from then
+     * on, clients drop every list.
+     */
+    private function keysExpireIn(\DateTimeImmutable $now): ?int
+    {
+        $build = $this->builds->latest(ListName::Keys->value);
+        if (null === $build) {
+            return null;
+        }
+        $end = $build->expiresAt->getTimestamp();
+        $lastKey = null;
+        foreach ((array) (json_decode($build->payload, true)['keys'] ?? []) as $key) {
+            if ('active' === ($key['status'] ?? null)) {
+                $until = isset($key['not_after']) ? strtotime((string) $key['not_after']) : \PHP_INT_MAX;
+                $lastKey = max($lastKey ?? 0, (int) $until);
+            }
+        }
+
+        return min($end, $lastKey ?? $end) - $now->getTimestamp();
     }
 
     /**
@@ -265,6 +301,11 @@ final class Metrics
         $metric('job_age_seconds', 'Seconds since the cron jobs last completed.', 'gauge');
         $out[] = \sprintf('aloha_directory_job_age_seconds{job="tick"} %d', $m['last_tick_age_seconds'] ?? -1);
         $out[] = \sprintf('aloha_directory_job_age_seconds{job="check"} %d', $m['last_check_age_seconds'] ?? -1);
+        $out[] = \sprintf('aloha_directory_job_age_seconds{job="maintenance"} %d', $m['last_maintenance_age_seconds'] ?? -1);
+        if (null !== $m['keys_expire_in_seconds']) {
+            $metric('keys_expire_in_seconds', 'Seconds until keys.json or its last active list key expires.', 'gauge');
+            $out[] = 'aloha_directory_keys_expire_in_seconds '.$m['keys_expire_in_seconds'];
+        }
 
         $metric('newcomer_concentration_hhi', 'Herfindahl index of new accounts across featured servers (7 days; 1 = one server takes all).', 'gauge');
         $out[] = 'aloha_directory_newcomer_concentration_hhi '.($m['fairness']['hhi'] ?? 0);
