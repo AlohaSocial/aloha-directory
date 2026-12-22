@@ -118,6 +118,6 @@ Restoring an older database is safe for the lists: serials follow the clock and 
 
 ## Upgrading PHP, MariaDB and the operating system
 
-- **Docker:** the image is built on `php:8.4-fpm-alpine`, and the database runs `mariadb:11.4`. Rebuild regularly to get security updates (`docker compose -f docker/compose.yaml build --pull`, then the steps above). Change the MariaDB image tag only as the release notes describe, after a backup.
+- **Docker:** the image is built on `php:8.6-fpm-alpine`, and the database runs `mariadb:11.4`. Rebuild regularly to get security updates (`docker compose -f docker/compose.yaml build --pull`, then the steps above). Change the MariaDB image tag only as the release notes describe, after a backup.
 - **On a server:** install security updates as usual. After a PHP update, reload PHP-FPM and restart the workers. For a new PHP minor version (for example 8.5), install the same extensions for it and switch the PHP-FPM socket in nginx, once the release notes say the version is supported.
 - **Keys** are not part of upgrades. Rotating list keys is described in [operations.md](operations.md#rotating-a-list-key).
