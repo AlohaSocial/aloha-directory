@@ -36,6 +36,10 @@ final class TickCommand
                 $result['evaluated'], $result['media'], [] === $result['builds'] ? 'nothing' : implode(', ', $result['builds']), $result['site'] ? ', website rendered' : ''));
         }
 
-        return $result['mirror'] ? Command::SUCCESS : Command::FAILURE;
+        if ($result['failed'] > 0) {
+            $io->writeln(\sprintf('%d server(s) could not be evaluated and were skipped; see the log.', $result['failed']));
+        }
+
+        return $result['mirror'] && 0 === $result['failed'] ? Command::SUCCESS : Command::FAILURE;
     }
 }
