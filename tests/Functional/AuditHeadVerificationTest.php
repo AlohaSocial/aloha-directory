@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Audit\AuditChain;
+use App\Audit\AuditHeadConflict;
 use App\Crypto\Base64Url;
 use App\Crypto\Ed25519;
 use App\Lists\KeySetService;
@@ -112,14 +113,54 @@ final class AuditHeadVerificationTest extends FunctionalTestCase
         try {
             $chain->publishHead();
             self::fail('An existing head file was replaced.');
-        } catch (\RuntimeException $e) {
-            self::assertSame(\sprintf('%s exists already; audit heads are never overwritten.', $dir.$day.'.json'), $e->getMessage());
+        } catch (AuditHeadConflict $e) {
+            self::assertStringContainsString(\sprintf('The published audit head of %s has no record in the database', $day), $e->getMessage());
         }
         self::assertSame("published earlier\n", file_get_contents($dir.$day.'.json'));
         self::assertFileDoesNotExist($dir.'latest.json');
 
-        // The new head in the database and the published file now disagree, which verify() reports.
-        self::assertSame(\sprintf('The head of %s in the database differs from the published file.', $day), $chain->verify()['error']);
+        // No record was left behind that would contradict the published file for good.
+        self::assertNull($chain->verify()['error']);
+    }
+
+    public function testAHeadWhoseRecordWasLostIsTakenFromItsFile(): void
+    {
+        $day = $this->publishTodaysHead();
+        $before = $this->em->getConnection()->fetchAssociative('SELECT * FROM audit_head WHERE day = ?', [$day]);
+        $this->em->getConnection()->executeStatement('DELETE FROM audit_head');
+        $this->em->clear();
+
+        $chain = static::getContainer()->get(AuditChain::class);
+        self::assertSame($day, $chain->publishHead()?->day);
+        self::assertSame($before, $this->em->getConnection()->fetchAssociative('SELECT * FROM audit_head WHERE day = ?', [$day]));
+        self::assertTrue($chain->verify()['ok']);
+    }
+
+    public function testMaintenanceGoesOnAfterADatabaseRestoreFromTheSameDay(): void
+    {
+        $day = $this->publishTodaysHead();
+        $file = static::getContainer()->getParameter('kernel.project_dir').'/var/test-output/transparency/audit/'.$day.'.json';
+        $published = file_get_contents($file);
+        // The restored database knows neither the head nor the entries it was made from.
+        $db = $this->em->getConnection();
+        $db->executeStatement('DELETE FROM audit_head');
+        $db->executeStatement('DELETE FROM audit_log WHERE chain_seq > 1');
+        $this->em->clear();
+        $this->createCurator('alice@nextcloud.test', true);
+
+        $this->clock->sleep(3600);
+        static::getContainer()->get(Maintenance::class)->run();
+        self::assertSame($published, file_get_contents($file));
+        $mails = self::getMailerMessages();
+        self::assertStringContainsString('The audit log does not match its published head', (string) end($mails)->getSubject());
+        self::assertTrue(static::getContainer()->get(AuditChain::class)->verify()['ok']);
+
+        // The next day is normal again.
+        $this->clock->sleep(86400);
+        static::getContainer()->get(Maintenance::class)->run();
+        self::assertCount(\count($mails), self::getMailerMessages());
+        self::assertFileExists(\dirname($file).'/'.$this->clock->now()->format('Y-m-d').'.json');
+        self::assertSame(1, static::getContainer()->get(AuditChain::class)->verify()['heads_checked']);
     }
 
     /**

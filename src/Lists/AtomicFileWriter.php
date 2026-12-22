@@ -21,11 +21,15 @@ final class AtomicFileWriter
             throw new \RuntimeException(\sprintf('Cannot create "%s".', $tmp));
         }
         try {
-            if (false === fwrite($handle, $contents) || !fflush($handle) || !fsync($handle)) {
-                throw new \RuntimeException(\sprintf('Cannot write "%s".', $tmp));
+            // On a full disk fwrite() can write a part and report only that length, without an error.
+            // Closing can fail too (network file systems report a full disk there).
+            $complete = @fwrite($handle, $contents) === \strlen($contents) && fflush($handle) && fsync($handle);
+            if (!fclose($handle) || !$complete) {
+                throw new \RuntimeException(\sprintf('Cannot write "%s" completely; is the disk full?', $tmp));
             }
-        } finally {
-            fclose($handle);
+        } catch (\Throwable $e) {
+            @unlink($tmp);
+            throw $e;
         }
         chmod($tmp, $mode);
         if (!rename($tmp, $path)) {

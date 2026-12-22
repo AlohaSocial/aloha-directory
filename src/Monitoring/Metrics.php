@@ -8,6 +8,7 @@ use App\Audit\AuditChain;
 use App\Entity\ListState;
 use App\Enum\ServerState;
 use App\Lists\ListBuilder;
+use App\Lists\ListSizeLimiter;
 use App\Repository\ComplaintRepository;
 use App\Repository\HeartbeatRepository;
 use App\Repository\ServerRepository;
@@ -30,6 +31,7 @@ final class Metrics
         private readonly DirectorySettings $settings,
         private readonly ClockInterface $clock,
         private readonly AuditChain $auditChain,
+        private readonly ListSizeLimiter $size,
     ) {
     }
 
@@ -50,11 +52,14 @@ final class Metrics
         }
 
         $listAges = [];
+        $sizes = [];
         $pendingChanges = [];
         $held = [];
         foreach (ListBuilder::SIGNED_LISTS as $list) {
             $state = $this->em->find(ListState::class, $list->value);
             $listAges[$list->value] = null === $state?->lastBuiltAt ? null : $now->getTimestamp() - $state->lastBuiltAt->getTimestamp();
+            $size = $this->stateJson(SystemStateStore::LIST_SIZE_PREFIX.$list->value);
+            $sizes[$list->value] = ['bytes' => (int) ($size['bytes'] ?? 0), 'shortened' => (int) ($size['shortened'] ?? 0), 'omitted' => (int) ($size['omitted'] ?? 0)];
             $held[$list->value] = null === $state?->heldSince ? 0 : $now->getTimestamp() - $state->heldSince->getTimestamp();
             $pendingChanges[$list->value] = null === $state?->changePendingSince || null !== $state->heldSince ? 0 : $now->getTimestamp() - $state->changePendingSince->getTimestamp();
         }
@@ -81,6 +86,7 @@ final class Metrics
             'list_age_seconds' => $listAges,
             'list_change_pending_seconds' => $pendingChanges,
             'list_held_seconds' => $held,
+            'list_size' => $sizes,
             'curator_queue_oldest_seconds' => null === $oldest ? 0 : $now->getTimestamp() - $oldest->getTimestamp(),
             'counters' => $this->state->counters(),
             'last_tick_age_seconds' => $this->ageOf(SystemStateStore::LAST_TICK),
@@ -115,6 +121,14 @@ final class Metrics
         foreach ($m['list_held_seconds'] as $list => $age) {
             if ($age > 0) {
                 $alarms[] = \sprintf('%s.json has been held by the change guard for %d minutes; a curator must release it.', $list, intdiv($age, 60));
+            }
+        }
+        foreach ($m['list_size'] as $list => $size) {
+            if ($size['omitted'] > 0) {
+                $alarms[] = \sprintf('%s.json is full: %d listed servers are left out. Raise list_max_bytes (docs/lists.md).', $list, $size['omitted']);
+            } elseif (100 * $size['bytes'] > $this->settings->int('alarm_list_size_percent') * $this->size->maxBytes()) {
+                $alarms[] = \sprintf('%s.json has %d of at most %d bytes%s (docs/lists.md, "Size limit").', $list, $size['bytes'], $this->size->maxBytes(),
+                    $size['shortened'] > 0 ? \sprintf('; the long texts of %d servers are left out', $size['shortened']) : '');
             }
         }
         if (null === $m['last_tick_age_seconds'] || $m['last_tick_age_seconds'] > 600) {
@@ -221,6 +235,17 @@ final class Metrics
         $metric('list_held_seconds', 'Seconds a build has been held by the change guard (0 when not held).', 'gauge');
         foreach ($m['list_held_seconds'] as $list => $age) {
             $out[] = \sprintf('aloha_directory_list_held_seconds{list="%s"} %d', $list, $age);
+        }
+        $metric('list_size_bytes', 'Size of each published list; clients refuse lists over list_max_bytes.', 'gauge');
+        foreach ($m['list_size'] as $list => $size) {
+            $out[] = \sprintf('aloha_directory_list_size_bytes{list="%s"} %d', $list, $size['bytes']);
+        }
+        $metric('list_max_bytes', 'The largest list that is published.', 'gauge');
+        $out[] = 'aloha_directory_list_max_bytes '.$this->size->maxBytes();
+        $metric('list_entries_reduced', 'Entries without their long texts (shortened) or left out (omitted) because the list is full.', 'gauge');
+        foreach ($m['list_size'] as $list => $size) {
+            $out[] = \sprintf('aloha_directory_list_entries_reduced{list="%s",how="shortened"} %d', $list, $size['shortened']);
+            $out[] = \sprintf('aloha_directory_list_entries_reduced{list="%s",how="omitted"} %d', $list, $size['omitted']);
         }
         $metric('curator_queue_oldest_seconds', 'Age of the oldest item in the curator queue.', 'gauge');
         $out[] = 'aloha_directory_curator_queue_oldest_seconds '.$m['curator_queue_oldest_seconds'];

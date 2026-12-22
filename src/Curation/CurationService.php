@@ -220,18 +220,7 @@ final class CurationService
             }
         }
         $server->profile = $profile;
-        foreach (['logo' => 'logo_url', 'banner' => 'banner_url'] as $kind => $field) {
-            if (($oldIdentity[$field] ?? null) !== ($profile['identity'][$field] ?? null)) {
-                $pending = $server->mediaPending ?? [];
-                if (null === ($profile['identity'][$field] ?? null)) {
-                    'logo' === $kind ? $server->logoHash = null : $server->bannerHash = null;
-                    unset($pending[$kind]);
-                } else {
-                    $pending[$kind] = $profile['identity'][$field];
-                }
-                $server->mediaPending = [] === $pending ? null : $pending;
-            }
-        }
+        $this->lifecycle->requestMedia($server, $oldIdentity, $profile['identity'] ?? []);
         $server->updatedAt = $this->clock->now();
         $this->em->persist(new Comment($server, $curator, false, CommentVisibility::Admin, 'The curators reverted recent changes to your description or images. '.$reason, $this->clock->now()));
         $this->audit->curator($curator, 'profile.live_changes_reverted', $server, ['reason' => $reason]);

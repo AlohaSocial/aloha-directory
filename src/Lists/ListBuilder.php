@@ -17,6 +17,7 @@ use App\Service\AuditLogger;
 use App\Repository\ListBuildRepository;
 use App\Service\DirectorySettings;
 use App\Service\Notifier;
+use App\Service\SystemStateStore;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
@@ -47,6 +48,8 @@ final class ListBuilder
         private readonly LoggerInterface $logger,
         private readonly ListBuildRepository $builds,
         private readonly Notifier $notifier,
+        private readonly ListSizeLimiter $size,
+        private readonly SystemStateStore $systemState,
     ) {
     }
 
@@ -103,7 +106,8 @@ final class ListBuilder
         $state = $this->em->find(ListState::class, $list->value) ?? new ListState($list->value);
         $this->em->persist($state);
 
-        $content = $this->content($list);
+        $fitted = $this->size->fit($this->content($list));
+        $content = $fitted['content'];
         $hash = hash('sha256', JsonCanonicalizer::canonicalize($content));
         $changed = $hash !== $state->entriesHash;
         $resignDue = null === $state->lastBuiltAt
@@ -138,6 +142,8 @@ final class ListBuilder
         if (null !== $held && null !== $previous) {
             // Everything but the held part is published as usual (removals by curators at once), and
             // the result is re-signed when due, so the list never expires during a hold.
+            $fitted = $this->size->fit($held);
+            $held = $fitted['content'];
             $partialHash = hash('sha256', JsonCanonicalizer::canonicalize($held));
             if ($partialHash === $previous->entriesHash && !$resignDue && !$missing && !$force) {
                 $this->em->flush();
@@ -181,6 +187,8 @@ final class ListBuilder
         );
         $this->em->persist($build);
 
+        $this->recordSize($list, \strlen($envelope['json']), $fitted['shortened'], $fitted['omitted']);
+
         $state->serial = (string) $serial;
         $state->lastBuiltAt = $now;
         $state->entriesHash = $hash;
@@ -195,6 +203,27 @@ final class ListBuilder
         $this->logger->info('Published {list} serial {serial}.', ['list' => $list->value, 'serial' => $serial, 'reason' => $reason]);
 
         return $build;
+    }
+
+    /**
+     * @param list<string> $shortened
+     * @param list<string> $omitted
+     */
+    private function recordSize(ListName $list, int $bytes, array $shortened, array $omitted): void
+    {
+        $name = SystemStateStore::LIST_SIZE_PREFIX.$list->value;
+        $before = json_decode((string) $this->systemState->get($name)?->value, true);
+        $this->systemState->set($name, (string) json_encode(['bytes' => $bytes, 'shortened' => \count($shortened), 'omitted' => \count($omitted)]));
+        if ([] === $omitted) {
+            return;
+        }
+        $this->logger->error('{list}.json is full: {count} listed servers were left out.', ['list' => $list->value, 'count' => \count($omitted), 'domains' => $omitted]);
+        if (0 === (int) ($before['omitted'] ?? 0)) {
+            $this->notifier->curators(
+                \sprintf('%s.json is full: %d listed servers are missing', $list->value, \count($omitted)),
+                \sprintf("%s.json reached its maximum size (%d bytes), even without the long descriptions and rules. The most recently listed servers were left out, so apps do not see them:\n\n%s\n\nThe operator has to raise list_max_bytes in config.php (docs/lists.md, \"Size limit\").", $list->value, $this->size->maxBytes(), implode(', ', \array_slice($omitted, 0, 50))),
+            );
+        }
     }
 
     /**

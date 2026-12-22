@@ -10,6 +10,7 @@ use App\Net\DomainName;
 use App\Repository\ServerRepository;
 use App\Service\SystemStateStore;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Attribute\Option;
@@ -37,6 +38,7 @@ final class CheckCommand
         private readonly LoggerInterface $logger,
         #[Autowire(service: 'messenger.transport.checks')]
         private readonly TransportInterface $checksQueue,
+        private readonly ManagerRegistry $doctrine,
     ) {
     }
 
@@ -92,7 +94,8 @@ final class CheckCommand
                 ++$failures;
                 $this->logger->error('Checking a server failed.', ['server_id' => $id, 'exception' => $e]);
                 if (!$this->em->isOpen()) {
-                    return Command::FAILURE;
+                    // The failed transaction closed it; the remaining servers need a new one.
+                    $this->doctrine->resetManager();
                 }
             }
             $this->em->clear();

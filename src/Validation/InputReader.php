@@ -240,7 +240,7 @@ final class InputReader
         if (null === $value) {
             return null;
         }
-        if (false === filter_var($value, \FILTER_VALIDATE_EMAIL)) {
+        if (!EmailAddress::isValid($value)) {
             $this->error($path, 'must be an e-mail address');
 
             return null;

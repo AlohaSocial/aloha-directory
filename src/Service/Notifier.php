@@ -8,12 +8,13 @@ use App\Entity\Server;
 use App\Repository\CuratorRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
 /**
- * Plain-text notifications. A failing mail transport never breaks the action that triggered it.
+ * Plain-text notifications. Nothing that goes wrong with a mail, neither the transport nor an address
+ * the mailer refuses, breaks the action that triggered it: pausing or delisting a server must work
+ * whatever its admin entered as a contact.
  */
 final class Notifier
 {
@@ -44,14 +45,13 @@ final class Notifier
 
     public function send(string $to, string $subject, string $body): void
     {
-        $email = (new Email())
-            ->from($this->from)
-            ->to($to)
-            ->subject('[Aloha Directory] '.str_replace(["\r", "\n"], ' ', $subject))
-            ->text($body."\n\n-- \nAloha Directory · ".$this->settings->publicUrl."\n");
         try {
-            $this->mailer->send($email);
-        } catch (TransportExceptionInterface $e) {
+            $this->mailer->send((new Email())
+                ->from($this->from)
+                ->to($to)
+                ->subject('[Aloha Directory] '.str_replace(["\r", "\n"], ' ', $subject))
+                ->text($body."\n\n-- \nAloha Directory · ".$this->settings->publicUrl."\n"));
+        } catch (\Throwable $e) {
             $this->logger->error('Notification mail could not be sent.', ['subject' => $subject, 'exception' => $e]);
         }
     }

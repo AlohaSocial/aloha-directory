@@ -6,6 +6,7 @@ namespace App\Tests\Functional;
 
 use App\Entity\Server;
 use App\Media\MediaFetcher;
+use App\Tests\Support\Fixtures;
 use App\Tests\Support\FunctionalTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -28,7 +29,16 @@ final class MediaFetcherTest extends FunctionalTestCase
         $http->setResponseFactory(function (string $method, string $url): MockResponse {
             $this->fetched[] = $url;
 
-            return isset($this->responses[$url]) ? ($this->responses[$url])() : new MockResponse('', ['http_code' => 404]);
+            if (isset($this->responses[$url])) {
+                return ($this->responses[$url])();
+            }
+            foreach ($this->fakes as $fake) {
+                if (null !== ($response = $fake->respond($method, $url))) {
+                    return $response;
+                }
+            }
+
+            return new MockResponse('', ['http_code' => 404]);
         });
     }
 
@@ -97,7 +107,8 @@ final class MediaFetcherTest extends FunctionalTestCase
 
         $server = $this->server('media.example.org');
         self::assertNull($server->logoHash);
-        self::assertNull($server->mediaPending, 'a failure is final until the profile changes');
+        self::assertSame(['logo' => 'https://cdn.example.net/logo'], $server->mediaPending, 'it is tried again');
+        self::assertEquals($this->clock->now()->modify('+5 minutes'), $server->mediaRetryAt);
         self::assertSame('logo: '.$error, $server->mediaError);
         self::assertSame([], glob($this->mediaDir().'/*.webp') ?: []);
     }
@@ -134,6 +145,72 @@ final class MediaFetcherTest extends FunctionalTestCase
         self::assertNotNull($server->logoHash);
         self::assertNull($server->bannerHash);
         self::assertSame('banner: The image answered HTTP 404.', $server->mediaError);
+        self::assertSame(['banner' => 'https://cdn.example.net/missing.png'], $server->mediaPending, 'only the failed one is tried again');
+    }
+
+    public function testATemporaryFailureIsRetriedWithGrowingPauses(): void
+    {
+        $url = 'https://cdn.example.net/logo.png';
+        $this->responses[$url] = static fn (): MockResponse => new MockResponse('', ['http_code' => 503]);
+        $this->newServer(['logo' => $url]);
+
+        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertSame(0, $this->fetcher()->processPending(), 'not again at once');
+        $this->clock->sleep(5 * 60);
+        self::assertSame(1, $this->fetcher()->processPending());
+        $this->clock->sleep(5 * 60);
+        self::assertSame(0, $this->fetcher()->processPending(), 'the second pause is longer');
+
+        $this->serve($url, self::png(64, 64));
+        $this->clock->sleep(25 * 60);
+        self::assertSame(1, $this->fetcher()->processPending());
+        $server = $this->server('media.example.org');
+        self::assertNotNull($server->logoHash);
+        self::assertNull($server->mediaPending);
+        self::assertNull($server->mediaError);
+        self::assertSame(0, $server->mediaAttempts);
+        self::assertNull($server->mediaRetryAt);
+    }
+
+    public function testItGivesUpAfterAFewDaysAndStartsAgainWithTheNextProfile(): void
+    {
+        $fake = $this->enrolServer('social.example.org');
+        $url = 'https://social.example.org/logo.png';
+        $this->responses[$url] = static fn (): MockResponse => new MockResponse('', ['http_code' => 503]);
+        $attempts = 0;
+        for ($hour = 0; $hour < 24 * 8; ++$hour) {
+            $attempts += $this->fetcher()->processPending();
+            $this->clock->sleep(3600);
+        }
+        self::assertSame(8, $attempts);
+        $server = $this->server('social.example.org');
+        self::assertNull($server->mediaPending);
+        self::assertSame('logo: The image answered HTTP 503.', $server->mediaError, 'the admin still sees why');
+
+        // The same profile again: the admin repaired the image.
+        $this->serve($url, self::png(64, 64));
+        $this->api('PUT', '/api/v1/servers/social.example.org/profile', Fixtures::profile('social.example.org'), $fake);
+        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertNotNull($this->server('social.example.org')->logoHash);
+
+        // And once it is there, the same profile fetches nothing.
+        $this->api('PUT', '/api/v1/servers/social.example.org/profile', Fixtures::profile('social.example.org'), $fake);
+        self::assertSame(0, $this->fetcher()->processPending());
+    }
+
+    public function testANewUrlDoesNotWaitForTheRetryOfTheOldOne(): void
+    {
+        $fake = $this->enrolServer('social.example.org');
+        $this->responses['https://social.example.org/logo.png'] = static fn (): MockResponse => new MockResponse('', ['http_code' => 503]);
+        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertSame(0, $this->fetcher()->processPending());
+
+        $this->serve('https://social.example.org/new.png', self::png(64, 64));
+        $profile = Fixtures::profile('social.example.org');
+        $profile['identity']['logo_url'] = 'https://social.example.org/new.png';
+        $this->api('PUT', '/api/v1/servers/social.example.org/profile', $profile, $fake);
+        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertNull($this->server('social.example.org')->mediaError);
     }
 
     public function testStaleResultsAreNotApplied(): void

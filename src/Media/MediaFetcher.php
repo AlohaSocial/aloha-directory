@@ -11,6 +11,7 @@ use App\Net\SafeHttpClient;
 use App\Repository\ServerRepository;
 use App\Service\DirectorySettings;
 use App\Service\ServerLifecycle;
+use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -19,6 +20,10 @@ use Psr\Log\LoggerInterface;
  *
  * Images are decoded and re-encoded, never passed through: this strips metadata and any polyglot
  * payload, and bounds the dimensions before decoding to avoid decompression bombs.
+ *
+ * A failed fetch is tried again with growing pauses (a server may be restarting, or its CDN down).
+ * After the last attempt the error stays visible to the admin and the curators, and the images are
+ * fetched again when the server sends its profile the next time.
  */
 final class MediaFetcher
 {
@@ -29,6 +34,8 @@ final class MediaFetcher
      */
     private const MAX_SOURCE_PIXELS = 16_777_216;
     private const SIZES = ['logo' => [512, 512], 'banner' => [1500, 500]];
+    /** Minutes to wait after the first, second, … failed attempt: about five days in all. */
+    private const RETRY_MINUTES = [5, 30, 120, 720, 1440, 1440, 1440];
     private const ALLOWED_TYPES = [\IMAGETYPE_PNG, \IMAGETYPE_JPEG, \IMAGETYPE_WEBP, \IMAGETYPE_GIF];
 
     public function __construct(
@@ -37,13 +44,14 @@ final class MediaFetcher
         private readonly DirectorySettings $settings,
         private readonly LoggerInterface $logger,
         private readonly ServerLifecycle $lifecycle,
+        private readonly ClockInterface $clock,
     ) {
     }
 
     public function processPending(int $limit = 20): int
     {
         $done = 0;
-        foreach ($this->servers->findWithPendingMedia($limit) as $server) {
+        foreach ($this->servers->findWithPendingMedia($limit, $this->clock->now()) as $server) {
             $this->processServer($server);
             ++$done;
         }
@@ -71,16 +79,57 @@ final class MediaFetcher
         // Applied to the current row: if the server sent new image URLs meanwhile, these results
         // are stale and the next run fetches the new ones (the files are content-addressed, so an
         // unused one is collected later).
-        $this->lifecycle->underLock($server, static function (Server $server) use ($requested, $hashes, $errors): void {
+        $this->lifecycle->underLock($server, function (Server $server) use ($requested, $hashes, $errors): void {
             if (($server->mediaPending ?? []) !== $requested) {
                 return;
             }
             foreach ($hashes as $kind => $hash) {
                 'logo' === $kind ? $server->logoHash = $hash : $server->bannerHash = $hash;
             }
-            $server->mediaPending = null;
             $server->mediaError = [] === $errors ? null : implode(' ', $errors);
+            $failed = array_diff_key($requested, $hashes);
+            $wait = self::RETRY_MINUTES[$server->mediaAttempts] ?? null;
+            if ([] === $errors || null === $wait) {
+                $server->mediaPending = null;
+                $server->mediaAttempts = 0;
+                $server->mediaRetryAt = null;
+
+                return;
+            }
+            $server->mediaPending = $failed;
+            ++$server->mediaAttempts;
+            $server->mediaRetryAt = $this->clock->now()->modify(\sprintf('+%d minutes', $wait));
         });
+    }
+
+    /**
+     * Queues every published image whose file is gone, for example because the output directory was
+     * lost: the lists name them by hash, but only the server still has the picture.
+     *
+     * @return int the number of servers whose images are fetched again
+     */
+    public function requeueMissing(): int
+    {
+        $count = 0;
+        foreach ($this->servers->findActive() as $server) {
+            $missing = [];
+            foreach (['logo' => ['logo_url', $server->logoHash], 'banner' => ['banner_url', $server->bannerHash]] as $kind => [$field, $hash]) {
+                $url = $server->profile['identity'][$field] ?? null;
+                if (null !== $hash && \is_string($url) && !is_file($this->settings->outputDir.'/media/'.$hash.'.webp')) {
+                    $missing[$kind] = $url;
+                }
+            }
+            if ([] !== $missing && null === $server->mediaPending) {
+                $this->lifecycle->underLock($server, static function (Server $server) use ($missing): void {
+                    $server->mediaPending = ($server->mediaPending ?? []) + $missing;
+                    $server->mediaAttempts = 0;
+                    $server->mediaRetryAt = null;
+                });
+                ++$count;
+            }
+        }
+
+        return $count;
     }
 
     /**

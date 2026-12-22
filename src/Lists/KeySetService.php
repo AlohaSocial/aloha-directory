@@ -8,6 +8,7 @@ use App\Crypto\Base64Url;
 use App\Crypto\Ed25519;
 use App\Crypto\ListVerifier;
 use App\Crypto\SignedEnvelope;
+use App\Crypto\VerificationException;
 use App\Entity\ListBuild;
 use App\Enum\ListName;
 use App\Repository\ListBuildRepository;
@@ -76,16 +77,26 @@ final class KeySetService
     }
 
     /**
+     * Installing the key set that is on record already publishes its file again, for example after
+     * the output directory was lost. Anything else needs a higher serial.
+     *
      * @return array{serial: int, listKeys: array<string, string>}
      */
     public function install(string $json): array
     {
         $current = $this->builds->latest(ListName::Keys->value);
+        if (null !== $current && hash_equals($current->envelopeSha256, hash('sha256', $json))) {
+            $verified = (new ListVerifier($this->rootKeys()))->verifyKeySet($json, null, $this->clock->now());
+            AtomicFileWriter::write($this->path(), $json);
+            $this->audit->system('keys.republished', null, ['serial' => $verified['payload']['serial']]);
+            $this->em->flush();
+
+            return ['serial' => (int) $verified['payload']['serial'], 'listKeys' => $verified['listKeys']];
+        }
         $verified = (new ListVerifier($this->rootKeys()))->verifyKeySet($json, null !== $current ? (int) $current->serial : null, $this->clock->now());
         $payload = $verified['payload'];
 
-        $path = $this->settings->outputDir.'/lists/v1/'.ListName::Keys->fileName();
-        AtomicFileWriter::write($path, $json);
+        AtomicFileWriter::write($this->path(), $json);
 
         $now = $this->clock->now();
         $this->em->persist(new ListBuild(
@@ -101,13 +112,40 @@ final class KeySetService
     }
 
     /**
+     * Publishes the last installed key set again when its file is missing or damaged. The copy in
+     * the database is trusted only as far as the pinned root keys vouch for it.
+     */
+    public function restoreIfMissing(): bool
+    {
+        if (null !== $this->installed()) {
+            return false;
+        }
+        $latest = $this->builds->latest(ListName::Keys->value);
+        if (null === $latest) {
+            return false;
+        }
+        try {
+            $this->install($latest->envelope);
+        } catch (VerificationException) {
+            return false; // the list builder explains what to do when there is no valid key set
+        }
+
+        return true;
+    }
+
+    private function path(): string
+    {
+        return $this->settings->outputDir.'/lists/v1/'.ListName::Keys->fileName();
+    }
+
+    /**
      * The verified installed key set, or null when none is installed or it does not verify.
      *
      * @return array{payload: array<string, mixed>, listKeys: array<string, string>}|null
      */
     public function installed(): ?array
     {
-        $path = $this->settings->outputDir.'/lists/v1/'.ListName::Keys->fileName();
+        $path = $this->path();
         if (!is_file($path)) {
             return null;
         }

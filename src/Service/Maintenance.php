@@ -11,6 +11,7 @@ use App\Entity\Server;
 use App\Enum\ServerState;
 use App\Media\MediaFetcher;
 use App\Audit\AuditChain;
+use App\Audit\AuditHeadConflict;
 use App\Fairness\FairnessCalculator;
 use App\Site\SiteBuilder;
 use App\Lists\MirrorPusher;
@@ -61,6 +62,8 @@ final class Maintenance
             'list_builds_purged' => $this->purgeListBuilds($now),
             'check_history_purged' => (int) $this->connection->executeStatement('DELETE FROM server_check_daily WHERE day < ?', [$now->modify('-400 days')->format('Y-m-d')]),
             'media_deleted' => $this->media->collectGarbage(),
+            'media_requeued' => $this->media->requeueMissing(),
+            'audit_heads_restored' => $this->auditChain->restoreMissingHeads(),
         ];
         $fairness = $this->fairness->recompute();
         $this->state->set(SystemStateStore::FAIRNESS, (string) json_encode(array_intersect_key($fairness, array_flip(['window_days', 'total_new_accounts', 'featured', 'hhi', 'top_share', 'top3_share']))));
@@ -72,7 +75,13 @@ final class Maintenance
         // Seal everything up to now (including the entry above), publish today's head and check the
         // whole chain against every head published so far.
         $this->auditChain->seal(true);
-        $head = $this->auditChain->publishHead();
+        $head = null;
+        try {
+            $head = $this->auditChain->publishHead();
+        } catch (AuditHeadConflict $e) {
+            $this->logger->critical('Today\'s audit head conflicts with the one already published.', ['exception' => $e]);
+            $this->notifier->curators('The audit log does not match its published head', $e->getMessage()."\n\nThis is expected once if the operator restored the database from a backup today; the next head is published tomorrow. If nobody did, treat it as a security incident: the audit log was changed.");
+        }
         if (null !== $head) {
             $this->mirror->pushFile('transparency/audit/'.$head->day.'.json', $head->envelope, 'Audit chain head '.$head->day.' (entry '.$head->seq.')');
         }

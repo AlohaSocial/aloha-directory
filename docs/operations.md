@@ -56,7 +56,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
   - servers by state;
   - servers with free places and the total of free places;
   - heartbeats in the last hour;
-  - the age of each list;
+  - the age and the size of each list, and how many entries were shortened or left out for size;
   - how long a change has waited for a rebuild;
   - the oldest item in the curator queue;
   - client-reported verification failures;
@@ -69,6 +69,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
   - fewer than 1,000 free places;
   - no list signed for 26 hours;
   - a change waiting more than 10 minutes;
+  - a list at 75% of its largest size, or full ([Size limit](lists.md#size-limit));
   - the minute or hourly job not running;
   - a list held by the change guard;
   - a job waiting too long in a queue (no worker running?) or failed jobs;
@@ -130,8 +131,10 @@ A listed server that becomes blocked is paused by the next hourly check.
   - `config.php`;
   - the list key files.
 
-  The output directory can be regenerated with `bin/console app:tick --force --site`.
+  The **output directory** needs no backup: when its files are gone, the next minute job writes them again. It takes `keys.json` and the audit heads from the database (after checking their signatures), signs new lists, renders the website, and fetches the logos and banners from the servers again, 20 servers per minute. `bin/console app:tick --force` does the same for files that are missing one by one. Only the files of images that no server uses any more are lost.
 - **After restoring an old database**, serials still only go up. A serial is `max(previous + 1, current Unix time)`, so a restored database can never publish a serial that clients have already seen.
+- **If a `keys.json` was installed after that backup was made**, install the newest one again with `bin/console app:keys:install`, so a key you revoked since then does not come back. Installing the key set that is on record already is allowed and only writes its file.
+- **If the backup is from the same day**, the audit head published that day may name entries that the database lost. `app:maintenance` keeps the published file, tells the curators once, and publishes the next head the day after.
 
 ## Failure handling (concept 13.7)
 

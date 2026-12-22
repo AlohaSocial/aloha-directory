@@ -40,6 +40,13 @@ The reference verifiers check one list at a time and keep no state: the last acc
 node tools/verify-list.mjs --root aloha-root-2026=<base64url root key> --keys keys.json --list servers.json
 ```
 
+## Size limit
+
+- **Clients** refuse an envelope over a fixed size, to bound memory. Accept at least 8 MB (8,000,000 bytes), as the reference verifiers do. Aloha Social versions before that change accept 2 MB.
+- **The directory** publishes at most `list_max_bytes` (a threshold in `config.php`, 2,000,000 by default, 8,000,000 at most). Raise it once the clients with the 2 MB limit are gone. For orientation: 2 MB hold about 370 servers with long texts of ordinary length, or about 1,400 without any.
+- **A list that would be larger gets shorter instead of failing**, because a list that cannot be published cannot drop a hostile server either. The longest texts are left out first, whichever server they belong to: `long_description` is missing and `rules` is an empty list. Show the link to `terms_url` in that case; the server's page on the website still has the full texts. Only when no long text is left are whole entries left out, the most recently listed first.
+- `app:monitor` warns from 75% (`alarm_list_size_percent`), and `/metrics` reports `list_size_bytes` and how many entries were shortened or left out. The curators get an e-mail when a server is left out.
+
 ## Payload of `servers.json`
 
 ```json

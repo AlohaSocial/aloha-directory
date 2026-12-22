@@ -17,6 +17,8 @@ final class SystemStateStore
     public const LAST_MAINTENANCE = 'last_maintenance';
     public const AUDIT_VERIFICATION = 'audit_verification';
     public const FAIRNESS = 'fairness';
+    /** JSON per list, written with each build: bytes, and how many entries were shortened or left out. */
+    public const LIST_SIZE_PREFIX = 'list_size.';
     public const COUNTER_PREFIX = 'counter.';
 
     public function __construct(

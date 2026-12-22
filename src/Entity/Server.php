@@ -241,6 +241,13 @@ class Server
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     public ?string $mediaError = null;
 
+    /** Failed attempts to fetch the pending images, and when to try again (App\Media\MediaFetcher). */
+    #[ORM\Column(options: ['default' => 0])]
+    public int $mediaAttempts = 0;
+
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $mediaRetryAt = null;
+
     #[ORM\Column]
     public \DateTimeImmutable $updatedAt;
 

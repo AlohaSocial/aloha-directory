@@ -7,6 +7,7 @@ namespace App\Tests\Unit;
 use App\Lists\AtomicFileWriter;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Process\Process;
 
 final class AtomicFileWriterTest extends TestCase
 {
@@ -110,6 +111,24 @@ final class AtomicFileWriterTest extends TestCase
             chmod($this->dir, 0o700);
         }
         self::assertSame('old', file_get_contents($path));
+    }
+
+    /**
+     * On a full disk the kernel may take a part of the data and report only that length. A file size
+     * limit does the same, without needing a disk to fill.
+     */
+    public function testAPartialWriteIsAnErrorAndKeepsTheOldVersion(): void
+    {
+        $path = $this->dir.'/servers.json';
+        AtomicFileWriter::write($path, 'old');
+        $code = 'require $argv[1]; try { App\\Lists\\AtomicFileWriter::write($argv[2], str_repeat("x", 1_000_000)); echo "published"; } catch (RuntimeException $e) { echo $e->getMessage(); }';
+        $command = \sprintf("trap '' XFSZ; ulimit -f 200; exec %s -d opcache.enable_cli=0 -r %s %s %s", escapeshellarg(\PHP_BINARY), escapeshellarg($code), escapeshellarg(\dirname(__DIR__, 2).'/vendor/autoload.php'), escapeshellarg($path));
+        $process = new Process(['sh', '-c', $command]);
+        $process->run();
+
+        self::assertStringContainsString('completely; is the disk full?', $process->getOutput().$process->getErrorOutput());
+        self::assertSame('old', file_get_contents($path));
+        self::assertSame([], $this->leftovers(), 'the partial file does not keep the disk full');
     }
 
     public function testFailsWhenTheTargetIsADirectory(): void
