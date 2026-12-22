@@ -39,7 +39,8 @@
     </form>
     {% if invites is not empty %}
         <h3>Open invitations</h3>
-        <ul>{% for i in invites %}<li>{{ i.email }} · expires {{ m.date(i.expiresAt) }}</li>{% endfor %}</ul>
+        <ul>{% for i in invites %}<li>{{ i.email }}{% if i.admin %} (admin){% endif %} · expires {{ m.date(i.expiresAt) }}
+            <form method="post" action="{{ path('console_curators_invite_revoke', {id: i.id}) }}" class="inline">{{ m.csrf() }}<button type="submit" class="link">revoke</button></form></li>{% endfor %}</ul>
     {% endif %}
 </section>
 

@@ -77,6 +77,46 @@ final class CuratorConsoleTest extends FunctionalTestCase
         self::assertFalse($this->lastAudit('curator.invited')->details['admin']);
     }
 
+    public function testAnInvitationCanBeRevokedUntilItIsUsed(): void
+    {
+        $this->consoleLogin('alice@nextcloud.test');
+        $this->submitForm($this->page('/console/curators'), 'form[action$="/invite"]', ['name' => 'Dave', 'email' => 'dave@nextcloud.test']);
+        $url = $this->followFlash('success', 'Invitation created')->filter('.flash-info .mono')->text();
+        $id = $this->em->getRepository(CuratorInvite::class)->findOneBy(['email' => 'dave@nextcloud.test'])?->id;
+
+        $this->submitForm($this->page('/console/curators'), "form[action$=\"/invites/{$id}/revoke\"]");
+        $crawler = $this->followFlash('success', 'Invitation revoked; its link no longer works.', '/console/curators');
+        self::assertStringNotContainsString('dave@nextcloud.test', $crawler->filter('main')->text());
+        $entry = $this->lastAudit('curator.invite_revoked');
+        self::assertSame(['alice@nextcloud.test', ['email' => 'dave@nextcloud.test']], [$entry->actorLabel, $entry->details]);
+        $this->post("/console/curators/invites/{$id}/revoke");
+        self::assertResponseStatusCodeSame(404);
+
+        // One that was used belongs to a curator already.
+        $used = new CuratorInvite('erin@nextcloud.test', 'Erin', false, str_repeat('a', 64), null, $this->clock->now(), $this->clock->now()->modify('+72 hours'));
+        $used->usedAt = $this->clock->now();
+        $this->em->persist($used);
+        $this->em->flush();
+        $this->post("/console/curators/invites/{$used->id}/revoke");
+        $this->followFlash('error', 'This invitation was already used.');
+
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', $url);
+        self::assertSelectorNotExists('form[data-passkey-create]');
+    }
+
+    public function testExpiredInvitationsAreNotShownAsOpen(): void
+    {
+        foreach (['old@nextcloud.test' => '-1 second', 'open@nextcloud.test' => '+1 hour'] as $email => $expires) {
+            $this->em->persist(new CuratorInvite($email, 'X', false, hash('sha256', $email), null, $this->clock->now(), $this->clock->now()->modify($expires)));
+        }
+        $this->em->flush();
+        $this->consoleLogin('alice@nextcloud.test');
+        $text = $this->page('/console/curators')->filter('main')->text();
+        self::assertStringContainsString('open@nextcloud.test', $text);
+        self::assertStringNotContainsString('old@nextcloud.test', $text);
+    }
+
     public function testInvalidInvitationsAreRefused(): void
     {
         $this->consoleLogin('alice@nextcloud.test');

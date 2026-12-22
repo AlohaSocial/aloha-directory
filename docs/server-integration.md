@@ -124,7 +124,7 @@ Constraints:
 
 - Before listing, every PUT replaces the profile.
 - Once listed, changes to `terms`, `jurisdiction`, `operator` or `moderation` wait for a curator, and the response says `"pending_review": true`.
-- Changes to all other groups go live at once, and curators can revert them.
+- Changes to all other groups go live at once, and curators can revert them. When the name, description or images change, the curators are asked to look at them.
 - `logo_url` and `banner_url` are fetched by the directory (PNG, JPEG, WebP or GIF; at most 5 MB). They are re-encoded as WebP and published under their SHA-256. Problems appear in `media_error` in the status.
 
 ## 5. Heartbeat

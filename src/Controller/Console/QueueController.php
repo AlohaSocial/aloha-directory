@@ -20,8 +20,10 @@ final class QueueController extends AbstractConsoleController
     public const TABS = [
         'applications' => 'Applications',
         'profiles' => 'Profile changes',
+        'identity' => 'New names and images',
         'complaints' => 'Complaints',
         'paused' => 'Paused automatically',
+        'on_hold' => 'Paused by curators',
         'reviews' => 'Re-reviews due',
         'waitlist' => 'Waiting list',
         'checks' => 'Automatic checks running',
@@ -39,8 +41,10 @@ final class QueueController extends AbstractConsoleController
         $items = [
             'applications' => $servers->findInReview(),
             'profiles' => $servers->findWithPendingProfile(),
+            'identity' => $servers->findWithChangedIdentity(),
             'complaints' => $complaints->findOpen(),
             'paused' => $servers->findPaused(true),
+            'on_hold' => $servers->findPaused(false),
             'reviews' => $servers->findReviewDue($reviewBefore),
             'waitlist' => $servers->findInStates(\App\Enum\ServerState::Waitlisted),
             'checks' => $servers->findApplied(),

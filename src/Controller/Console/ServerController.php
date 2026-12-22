@@ -173,7 +173,7 @@ final class ServerController extends AbstractConsoleController
         return $this->act(fn () => $this->curation->recordReview($this->curator(), $server, $kind, $checklist, $this->text($request, 'notes'), $this->text($request, 'fingerprint', 64)), 'Review recorded.', $this->url($server));
     }
 
-    #[Route('/{domain}/profile/{decision}', name: 'console_server_profile', requirements: ['domain' => self::DOMAIN, 'decision' => 'approve|reject|revert'], methods: ['POST'])]
+    #[Route('/{domain}/profile/{decision}', name: 'console_server_profile', requirements: ['domain' => self::DOMAIN, 'decision' => 'approve|reject|accept-live|revert'], methods: ['POST'])]
     public function profile(Request $request, string $domain, string $decision): RedirectResponse
     {
         $this->requireCsrf($request);
@@ -183,6 +183,7 @@ final class ServerController extends AbstractConsoleController
         return match ($decision) {
             'approve' => $this->act(fn () => $this->curation->approveProfileChanges($this->curator(), $server, $this->text($request, 'fingerprint', 64)), 'Profile changes accepted.', $this->url($server)),
             'reject' => $this->act(fn () => $this->curation->rejectProfileChanges($this->curator(), $server, $reason), 'Profile changes rejected; the admin was told why.', $this->url($server)),
+            'accept-live' => $this->act(fn () => $this->curation->acceptLiveChanges($this->curator(), $server, $this->text($request, 'fingerprint', 64)), 'Marked as seen; this is the approved version now.', $this->url($server)),
             default => $this->act(fn () => $this->curation->revertLiveChanges($this->curator(), $server, $reason), 'Descriptions and images reverted to the approved version.', $this->url($server)),
         };
     }

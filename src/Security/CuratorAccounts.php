@@ -77,6 +77,35 @@ final class CuratorAccounts
         return $url;
     }
 
+    /**
+     * @return list<CuratorInvite> invitations that can still be used
+     */
+    public function openInvites(): array
+    {
+        $now = $this->clock->now();
+
+        return array_values(array_filter(
+            $this->em->getRepository(CuratorInvite::class)->findBy(['usedAt' => null], ['createdAt' => 'DESC']),
+            static fn (CuratorInvite $i): bool => $i->expiresAt >= $now,
+        ));
+    }
+
+    /**
+     * Makes an invitation useless, for example one that went to the wrong address.
+     */
+    public function revokeInvite(Curator $admin, CuratorInvite $invite): void
+    {
+        if (!$admin->isAdmin()) {
+            throw new CurationException('Only admins can revoke invitations.');
+        }
+        if (null !== $invite->usedAt) {
+            throw new CurationException('This invitation was already used. Deactivate the curator instead.');
+        }
+        $this->audit->curator($admin, 'curator.invite_revoked', null, ['email' => $invite->email]);
+        $this->em->remove($invite);
+        $this->em->flush();
+    }
+
     public function findInvite(string $token): ?CuratorInvite
     {
         if (1 !== preg_match('/\A[0-9a-f]{64}\z/', $token)) {

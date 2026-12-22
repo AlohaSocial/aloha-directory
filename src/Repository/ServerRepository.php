@@ -107,6 +107,18 @@ final class ServerRepository extends ServiceEntityRepository
     }
 
     /**
+     * @return list<Server> servers whose name, description or images changed since a curator saw them
+     */
+    public function findWithChangedIdentity(): array
+    {
+        return $this->createQueryBuilder('s')
+            ->where('s.identityChangedAt IS NOT NULL')
+            ->andWhere('s.state IN (:states)')->setParameter('states', [ServerState::Listed->value, ServerState::Paused->value])
+            ->orderBy('s.identityChangedAt', \SortDirection::Ascending)
+            ->getQuery()->getResult();
+    }
+
+    /**
      * @return list<Server> servers whose images should be fetched now, the longest waiting first
      */
     public function findWithPendingMedia(int $limit, \DateTimeImmutable $now): array
