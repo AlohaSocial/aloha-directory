@@ -1,0 +1,30 @@
+# Dependency updates. CI runs `composer audit`, so a published advisory turns every build red until
+# the package is updated; these pull requests bring the fix without waiting for somebody to notice.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Symfony components are released together and tested together.
+      symfony:
+        patterns: ['symfony/*', 'twig/*']
+        update-types: [minor, patch]
+      doctrine:
+        patterns: ['doctrine/*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: monthly
