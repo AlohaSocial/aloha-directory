@@ -28,7 +28,7 @@ security:
                 - App\Security\ConsoleAuthenticator
             entry_point: App\Security\ConsoleAuthenticator
             login_throttling:
-                # Per IP, per account and IP, and per account (TOTP guessing from many IPs).
+                # Per IP, per account and IP, and per account (guessing from many IPs).
                 limiter: App\Security\ConsoleLoginRateLimiter
             logout:
                 path: console_logout

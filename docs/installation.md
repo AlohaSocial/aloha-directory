@@ -204,6 +204,10 @@ Start from [`docker/nginx.conf`](../docker/nginx.conf). It serves the lists, med
 - the snippet path to wherever you put [`security-headers.conf`](../docker/nginx-snippets/security-headers.conf);
 - TLS: if nginx terminates TLS itself, add `listen 443 ssl;` with your certificate, redirect port 80 to HTTPS, and replace `fastcgi_param HTTPS $fwd_https;` with `fastcgi_param HTTPS on;`.
 
+Check the result from outside with [`tools/check-web.sh`](../tools/check-web.sh) `https://directory.example.org` once the first lists are published: compression, caching, security headers and errors.
+
+**Apache instead of nginx:** [`apache.conf`](apache.conf) does the same with Apache 2.4 and PHP-FPM. If you only copy parts of it into an existing virtual host, do not leave out the security headers and the cache rules: the application sets them on its own pages only, not on the lists, the images and the static website.
+
 ### 7. Cron jobs
 
 Create `/etc/cron.d/aloha-directory`:

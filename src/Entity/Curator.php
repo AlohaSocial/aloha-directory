@@ -58,7 +58,7 @@ class Curator implements UserInterface, PasswordAuthenticatedUserInterface, Equa
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $passwordChangedAt = null;
 
-    /** Bumped on password or TOTP change; invalidates other sessions. */
+    /** Bumped when the password, the passkeys, the role or the activation change; invalidates other sessions. */
     #[ORM\Column(options: ['default' => 1])]
     public int $credentialsVersion = 1;
 
@@ -99,7 +99,7 @@ class Curator implements UserInterface, PasswordAuthenticatedUserInterface, Equa
 
     /**
      * The session keeps only the id, the e-mail and the credentials version; the password hash and
-     * TOTP seed are never written to session storage.
+     * the recovery codes are never written to session storage.
      *
      * @return array<string, mixed>
      */
@@ -120,7 +120,7 @@ class Curator implements UserInterface, PasswordAuthenticatedUserInterface, Equa
 
     /**
      * Called with the freshly loaded user on every request: a deactivated curator, or a change of
-     * password or TOTP device, ends all existing sessions.
+     * password or passkeys, ends all existing sessions.
      */
     public function isEqualTo(UserInterface $user): bool
     {

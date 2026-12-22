@@ -2,7 +2,11 @@
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately to the directory operator. **Operator: add the security contact here before launch.** Do not open public issues for security problems.
+**Do not open a public issue for a security problem.** Report it by mail to <security@nextcloud.com>, or through Nextcloud's HackerOne programme at <https://hackerone.com/nextcloud>. Please say that it is about the Aloha Directory, and include what an attacker could do and how to reproduce it. How reports are handled is described at <https://nextcloud.com/security/>.
+
+If the published list itself recommends a hostile server, use the [report form](https://directory.aloha.social/report): a curator can pause a server at once.
+
+Fixes are made on `main`; there is one supported version, the latest.
 
 ## Security design in brief
 
@@ -44,7 +48,7 @@ The worst outcome is a malicious server in the published list, sending newcomers
 - Sign-ins are throttled per IP (50 per 15 minutes) and per account and IP (5 per 15 minutes); beyond those, attempts are refused. Per account alone they are limited to 20 per hour, from all addresses together. Beyond that, the correct password with a valid passkey or recovery code still gets in, so a stranger who knows a curator's e-mail address cannot lock the curator out. Every other attempt fails with the same message, whichever part was wrong, so someone with the password learns nothing from guessing recovery codes (about 59 bits each) over many addresses.
 - Adding a passkey needs the password and an existing passkey (or a recovery code). Removing one needs the same, and the last passkey cannot be removed. Curators get an e-mail for every added or removed passkey.
 - Recovery codes are stored as keyed hashes; new codes need a passkey. Password checks in the account forms are limited to 20 per hour per curator, so a stolen session cannot be used to guess the password.
-- Sessions are short (30 minutes idle, 8 hours at most), stored in the database, and SameSite=Strict.
+- Sessions are short (30 minutes idle, 8 hours at most, by default), stored in the database, and SameSite=Strict.
 - A change of password, a removed passkey, a role change or deactivation ends all sessions.
 - CSRF tokens protect every form, including logout.
 - A strict Content-Security-Policy without inline scripts or styles applies, `noindex` is set, and nothing is cached.
@@ -64,7 +68,7 @@ The worst outcome is a malicious server in the published list, sending newcomers
 - A list build that would add more than 10% of the entries (and more than 3) at once, or drop that many because they were paused automatically, holds back exactly those changes. Everything else is published as usual: pauses, delistings and withdrawals always leave the list within a minute. The curators are alerted, and one of them must release the held change with a reason. This catches an outage of the directory's own network (which looks like many failing servers), a bug, or an attack before it floods or empties the list.
 
 **Background jobs**
-- Domain verification and the hourly checks run in database-backed queues (`messenger:consume`), so slow or hostile servers never hold a web request. The API answers `202` for verification, and the server polls the result. At most 50 verifications wait at a time, rate limits count IPv6 addresses by /64, and a dedicated worker for checks keeps verification floods from stopping them.
+- Domain verification, the hourly checks, mail and images run in database-backed queues (`messenger:consume`), so slow or hostile servers never hold a web request. The API answers `202` for verification, and the server polls the result. At most 50 verifications wait at a time, rate limits count IPv6 addresses by /64, and a dedicated worker for checks keeps verification floods from stopping them.
 
 The test suite covers these properties (`tests/Unit/MessageSignatureTest.php`, `tests/Unit/ListSigningTest.php`, `tests/Unit/SafeHttpClientTest.php`, `tests/Functional/ApiSecurityTest.php`, `tests/Functional/ConsoleTest.php`, `tests/Functional/SecurityReviewTest.php`, and others).
 
