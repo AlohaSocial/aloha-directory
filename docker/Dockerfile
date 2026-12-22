@@ -1,10 +1,11 @@
 # Aloha Directory — production image (PHP-FPM). See docker/compose.yaml.
-FROM php:8.4-fpm-alpine AS runtime
+# OPcache is part of PHP itself since 8.5; installing it separately fails.
+FROM php:8.6-fpm-alpine AS runtime
 
 RUN apk add --no-cache icu-libs libwebp libpng libjpeg-turbo freetype git tini \
  && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev libwebp-dev libpng-dev libjpeg-turbo-dev freetype-dev \
  && docker-php-ext-configure gd --with-webp --with-jpeg --with-freetype \
- && docker-php-ext-install -j"$(nproc)" intl pdo_mysql gd opcache \
+ && docker-php-ext-install -j"$(nproc)" intl pdo_mysql gd \
  && apk del .build-deps
 
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-aloha-directory.ini

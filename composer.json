@@ -14,19 +14,19 @@
         "symfony/console": "8.1.*",
         "symfony/doctrine-messenger": "8.1.*",
         "symfony/dotenv": "8.1.*",
-        "symfony/expression-language": "8.1.*",
+        "symfony/expression-language": "8.2.*",
         "symfony/flex": "^2",
         "symfony/framework-bundle": "8.1.*",
         "symfony/http-client": "8.1.*",
-        "symfony/intl": "8.1.*",
+        "symfony/intl": "8.2.*",
         "symfony/lock": "8.1.*",
         "symfony/mailer": "8.1.*",
         "symfony/messenger": "8.1.*",
         "symfony/monolog-bundle": "^4.1",
         "symfony/polyfill-php86": "^1.37",
-        "symfony/process": "8.1.*",
+        "symfony/process": "8.2.*",
         "symfony/rate-limiter": "8.1.*",
-        "symfony/runtime": "8.1.*",
+        "symfony/runtime": "8.2.*",
         "symfony/security-bundle": "8.1.*",
         "symfony/serializer": "8.1.*",
         "symfony/twig-bundle": "8.1.*",
@@ -38,8 +38,8 @@
     "require-dev": {
         "phpstan/phpstan": "^2.3",
         "phpunit/phpunit": "^13.4",
-        "symfony/browser-kit": "8.1.*",
-        "symfony/css-selector": "8.1.*"
+        "symfony/browser-kit": "8.2.*",
+        "symfony/css-selector": "8.2.*"
     },
     "config": {
         "allow-plugins": {
