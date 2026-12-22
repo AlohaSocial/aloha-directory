@@ -106,6 +106,7 @@ final class CurationService
         $this->lifecycle->markWaitlisted($server);
         $this->em->persist(new Comment($server, $curator, false, CommentVisibility::Admin, 'Your application is on the waiting list. '.$note, $this->clock->now()));
         $this->audit->curator($curator, 'server.waitlisted', $server, ['note' => $note]);
+        $this->notifier->serverAdmin($server, 'Your application is on the waiting list', "The application of {$server->domain} for the Aloha Directory is on the waiting list. You do not need to do anything; the curators come back to it.\n\nTheir note: {$note}");
         $this->em->flush();
     }
 
@@ -161,8 +162,7 @@ final class CurationService
 
     /**
      * Light re-review of changed terms, jurisdiction, operator or moderation (concept 6.2).
-     */
-    /**
+     *
      * @param string $seenFingerprint Server::pendingProfileFingerprint() of the changes the curator looked at
      */
     public function approveProfileChanges(Curator $curator, Server $server, string $seenFingerprint): void
@@ -184,6 +184,7 @@ final class CurationService
         $server->updatedAt = $this->clock->now();
         $this->em->persist(new Comment($server, $curator, false, CommentVisibility::Admin, 'The curators accepted your profile changes.', $this->clock->now()));
         $this->audit->curator($curator, 'profile.changes_approved', $server);
+        $this->notifier->serverAdmin($server, 'Your profile changes were accepted', "The curators accepted the changes to the terms, jurisdiction, operator or moderation details of {$server->domain}. They are published within a few minutes.");
         $this->em->flush();
     }
 
@@ -197,6 +198,36 @@ final class CurationService
         $server->pendingProfile = null;
         $this->em->persist(new Comment($server, $curator, false, CommentVisibility::Admin, 'The curators did not accept your profile changes. '.$reason, $this->clock->now()));
         $this->audit->curator($curator, 'profile.changes_rejected', $server, ['reason' => $reason]);
+        $this->notifier->serverAdmin($server, 'Your profile changes were not accepted', "The curators did not accept the changes to the terms, jurisdiction, operator or moderation details of {$server->domain}. The Aloha Directory keeps showing the earlier version.\n\nReason: {$reason}");
+        $this->em->flush();
+    }
+
+    /**
+     * Marks changes that went live at once as seen: they become the version to revert to.
+     *
+     * @param string $seenFingerprint Server::liveFingerprint() of the profile the curator looked at
+     */
+    public function acceptLiveChanges(Curator $curator, Server $server, string $seenFingerprint): void
+    {
+        $this->assertNoConflict($curator, $server);
+        if (null === $server->approvedProfile || null === $server->profile) {
+            throw new CurationException('There is no approved profile to compare with.');
+        }
+        if (!hash_equals($server->liveFingerprint(), $seenFingerprint)) {
+            throw new CurationException('The server changed its profile again in the meantime. Please look at it again.');
+        }
+        $approved = $server->approvedProfile;
+        foreach (ProfileValidator::LIVE_GROUPS as $group) {
+            if (\array_key_exists($group, $server->profile)) {
+                $approved[$group] = $server->profile[$group];
+            } else {
+                unset($approved[$group]);
+            }
+        }
+        $server->approvedProfile = $approved;
+        $server->identityChangedAt = null;
+        $server->updatedAt = $this->clock->now();
+        $this->audit->curator($curator, 'profile.live_changes_accepted', $server);
         $this->em->flush();
     }
 
@@ -223,7 +254,9 @@ final class CurationService
         $this->lifecycle->requestMedia($server, $oldIdentity, $profile['identity'] ?? []);
         $server->updatedAt = $this->clock->now();
         $this->em->persist(new Comment($server, $curator, false, CommentVisibility::Admin, 'The curators reverted recent changes to your description or images. '.$reason, $this->clock->now()));
+        $server->identityChangedAt = null;
         $this->audit->curator($curator, 'profile.live_changes_reverted', $server, ['reason' => $reason]);
+        $this->notifier->serverAdmin($server, 'Changes to your listing were reverted', "The curators reverted recent changes to the description, images or other details of {$server->domain} in the Aloha Directory.\n\nReason: {$reason}");
         $this->em->flush();
     }
 
@@ -251,6 +284,7 @@ final class CurationService
         $body = $this->requireText($body, 'reply', 5000, true);
         $this->em->persist(new Comment($complaint->server, $curator, false, CommentVisibility::Admin, $body, $this->clock->now(), $complaint));
         $this->audit->curator($curator, 'complaint.replied', $complaint->server, ['complaint' => $complaint->id]);
+        $this->notifier->serverAdmin($complaint->server, 'A reply about a complaint', "The curators wrote about a complaint concerning {$complaint->server->domain}:\n\n{$body}");
         $this->em->flush();
     }
 

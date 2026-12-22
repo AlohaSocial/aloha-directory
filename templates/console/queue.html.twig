@@ -28,7 +28,7 @@
 {% else %}
     <table>
         <thead><tr><th>Server</th><th>State</th><th>
-            {% if tab == 'reviews' %}Review due{% elseif tab == 'paused' %}Paused since{% elseif tab == 'profiles' %}Changed{% else %}Since{% endif %}
+            {% if tab == 'reviews' %}Review due{% elseif tab in ['paused', 'on_hold'] %}Paused since{% elseif tab in ['profiles', 'identity'] %}Changed{% else %}Since{% endif %}
         </th><th>Note</th></tr></thead>
         <tbody>
         {% for s in items %}
@@ -37,12 +37,13 @@
                 <td>{{ m.state(s) }}</td>
                 <td>
                     {% if tab == 'reviews' %}{{ m.date(s.nextReviewAt) }}
-                    {% elseif tab == 'paused' %}{{ m.date(s.pausedAt) }}
+                    {% elseif tab in ['paused', 'on_hold'] %}{{ m.date(s.pausedAt) }}
+                    {% elseif tab == 'identity' %}{{ m.date(s.identityChangedAt) }}
                     {% elseif tab == 'profiles' %}{{ m.date(s.profileUpdatedAt) }}
                     {% elseif tab == 'applications' %}{{ m.date(s.inReviewAt) }}
                     {% else %}{{ m.date(s.appliedAt) }}{% endif %}
                 </td>
-                <td>{% if tab == 'paused' %}{{ s.pauseReason }}{% endif %}</td>
+                <td>{% if tab in ['paused', 'on_hold'] %}{{ s.pauseReason }}{% elseif tab == 'identity' %}Live already; accept or revert it on the server's page.{% endif %}</td>
             </tr>
         {% endfor %}
         </tbody>

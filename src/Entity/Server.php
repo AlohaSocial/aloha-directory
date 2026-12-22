@@ -248,6 +248,10 @@ class Server
     #[ORM\Column(nullable: true)]
     public ?\DateTimeImmutable $mediaRetryAt = null;
 
+    /** Since when the published name, description or images differ from what a curator last accepted. */
+    #[ORM\Column(nullable: true)]
+    public ?\DateTimeImmutable $identityChangedAt = null;
+
     #[ORM\Column]
     public \DateTimeImmutable $updatedAt;
 
@@ -298,25 +302,32 @@ class Server
      */
     public function profileFingerprint(): string
     {
-        return self::fingerprintReviewed($this->profile ?? []);
+        return self::fingerprint($this->profile ?? [], ProfileValidator::REVIEWED_GROUPS);
+    }
+
+    /** SHA-256 of the groups that go live without a review, so a curator accepts exactly what they saw. */
+    public function liveFingerprint(): string
+    {
+        return self::fingerprint($this->profile ?? [], ProfileValidator::LIVE_GROUPS);
     }
 
     /** The same for the profile changes waiting for review, or null if there are none. */
     public function pendingProfileFingerprint(): ?string
     {
-        return null === $this->pendingProfile ? null : self::fingerprintReviewed($this->pendingProfile);
+        return null === $this->pendingProfile ? null : self::fingerprint($this->pendingProfile, ProfileValidator::REVIEWED_GROUPS);
     }
 
     /**
      * @param array<string, mixed> $profile
+     * @param list<string>         $groups
      */
-    private static function fingerprintReviewed(array $profile): string
+    private static function fingerprint(array $profile, array $groups): string
     {
-        $reviewed = [];
-        foreach (ProfileValidator::REVIEWED_GROUPS as $group) {
-            $reviewed[$group] = $profile[$group] ?? null;
+        $selected = [];
+        foreach ($groups as $group) {
+            $selected[$group] = $profile[$group] ?? null;
         }
 
-        return hash('sha256', JsonCanonicalizer::canonicalize($reviewed));
+        return hash('sha256', JsonCanonicalizer::canonicalize($selected));
     }
 }

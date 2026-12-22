@@ -91,7 +91,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
 1. Create the first admin with `bin/console app:curator:invite <email> "<name>" --admin`.
 2. Open the printed link within 72 hours, then set a password and register a passkey (phone, computer or security key). The person gets ten recovery codes.
 
-After that, admins invite curators in the console (*Curators*). Every curator should register a second passkey under *Account*, so losing one device does not lock them out.
+After that, admins invite curators in the console (*Curators*), and can revoke an invitation that nobody used yet. Every curator should register a second passkey under *Account*, so losing one device does not lock them out.
 
 ## Audit chain
 

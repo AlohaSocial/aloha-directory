@@ -44,7 +44,7 @@ final class CuratorController extends AbstractConsoleController
 
         $response = $this->render('console/curators.html.twig', [
             'curators' => $this->curators->findBy([], ['active' => 'DESC', 'displayName' => 'ASC']),
-            'invites' => $this->em->getRepository(CuratorInvite::class)->findBy(['usedAt' => null], ['createdAt' => 'DESC']),
+            'invites' => $this->accounts->openInvites(),
             'conflicts' => $this->em->getRepository(CuratorConflict::class)->findBy([], ['createdAt' => 'DESC']),
             'invite_url' => \is_string($inviteUrl) ? $inviteUrl : null,
             'me' => $this->curator(),
@@ -83,6 +83,15 @@ final class CuratorController extends AbstractConsoleController
             'make-admin' => $this->act(fn () => $this->accounts->setAdmin($me, $curator, true), 'Admin role given.', $url),
             default => $this->act(fn () => $this->accounts->setAdmin($me, $curator, false), 'Admin role removed.', $url),
         };
+    }
+
+    #[Route('/invites/{id}/revoke', name: 'console_curators_invite_revoke', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function revokeInvite(Request $request, int $id): RedirectResponse
+    {
+        $this->requireCsrf($request);
+        $invite = $this->em->find(CuratorInvite::class, $id) ?? throw new NotFoundHttpException();
+
+        return $this->act(fn () => $this->accounts->revokeInvite($this->curator(), $invite), 'Invitation revoked; its link no longer works.', $this->generateUrl('console_curators'));
     }
 
     #[Route('/conflicts', name: 'console_curators_conflict', methods: ['POST'])]

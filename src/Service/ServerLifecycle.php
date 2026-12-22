@@ -258,6 +258,7 @@ final class ServerLifecycle
             $server->profile = $published;
             $server->pendingProfile = $differsFromApproved ? $profile : null;
             $pendingReview = $differsFromApproved;
+            $this->noteIdentityChange($server, $now);
         } else {
             $server->profile = $profile;
             $server->pendingProfile = null;
@@ -306,6 +307,27 @@ final class ServerLifecycle
             [...ProfileValidator::REVIEWED_GROUPS, ...ProfileValidator::LIVE_GROUPS],
             static fn (string $group): bool => ($before[$group] ?? null) !== ($after[$group] ?? null),
         ));
+    }
+
+    /**
+     * The name, description and images of a listed server change without a review. The curators hear
+     * about it once, and the server stays in their queue until one of them accepted or reverted it.
+     */
+    private function noteIdentityChange(Server $server, \DateTimeImmutable $now): void
+    {
+        if (($server->profile['identity'] ?? null) === ($server->approvedProfile['identity'] ?? null)) {
+            $server->identityChangedAt = null;
+
+            return;
+        }
+        if (null !== $server->identityChangedAt) {
+            return;
+        }
+        $server->identityChangedAt = $now;
+        $this->notifier->curators(
+            \sprintf('%s changed its name, description or images', $server->domain),
+            \sprintf("The change is live already. Please have a look, and accept or revert it:\n%s/console/servers/%s", $this->settings->publicUrl, $server->domain),
+        );
     }
 
     /**
@@ -596,6 +618,7 @@ final class ServerLifecycle
         // fingerprint). Pending changes to reviewed groups are never approved implicitly: they keep
         // waiting for approveProfileChanges().
         $server->approvedProfile = $server->profile;
+        $server->identityChangedAt = null;
         $server->updatedAt = $now;
     }
 
@@ -652,6 +675,7 @@ final class ServerLifecycle
         $server->decisionReason = null;
         $server->approvedProfile = null;
         $server->pendingProfile = null;
+        $server->identityChangedAt = null;
         $server->profileRequested = null === $server->profile;
     }
 

@@ -146,15 +146,18 @@
 {% endif %}
 
 {% if server.approvedProfile and profile_diff is not empty %}
-<section class="card">
+<section class="card{{ server.identityChangedAt ? ' highlight' }}">
     <h2>Changes since the approved version</h2>
-    <p>Descriptions, images, languages, account and search details go live at once. You can revert them.</p>
+    <p>Descriptions, images, languages, account and search details go live at once. Accept them to make this the approved version, or revert them.</p>
     {{ p.diff(profile_diff) }}
     {% if not conflict %}
-    <form method="post" action="{{ path('console_server_profile', {domain: server.domain, decision: 'revert'}) }}" class="inline-forms">
-        {{ m.csrf() }}<label>Reason for the admin <input type="text" name="reason" required maxlength="2000"></label>
-        <button type="submit" class="secondary">Revert to approved</button>
-    </form>
+    <div class="inline-forms">
+        <form method="post" action="{{ path('console_server_profile', {domain: server.domain, decision: 'accept-live'}) }}">{{ m.csrf() }}<input type="hidden" name="fingerprint" value="{{ server.liveFingerprint }}"><button type="submit">Accept</button></form>
+        <form method="post" action="{{ path('console_server_profile', {domain: server.domain, decision: 'revert'}) }}">
+            {{ m.csrf() }}<label>Reason for the admin <input type="text" name="reason" required maxlength="2000"></label>
+            <button type="submit" class="secondary">Revert to approved</button>
+        </form>
+    </div>
     {% endif %}
 </section>
 {% endif %}

@@ -111,7 +111,7 @@ final class RouteGuardTest extends FunctionalTestCase
     }
 
     /**
-     * A listed server, two curators, a complaint, a block list entry and a conflict of interest, so
+     * A listed server, two curators, a complaint, a block list entry, an invitation and a conflict of interest, so
      * that the ids the routes take (1) exist.
      */
     private function fixtures(): void
@@ -124,6 +124,7 @@ final class RouteGuardTest extends FunctionalTestCase
         $container = static::getContainer();
         $container->get(\App\Service\Blocklist::class)->add('blocked.example.net', 'manual', 'Spam.');
         $container->get(\App\Curation\CurationService::class)->declareConflict($this->curator('alice@nextcloud.test'), $this->curator('bob@nextcloud.test'), $this->server('social.example.org'), 'Bob runs it.');
+        $container->get(\App\Security\CuratorAccounts::class)->invite($this->curator('alice@nextcloud.test'), 'carol@nextcloud.test', 'Carol', false);
         $this->em->flush();
         $container->get('cache.rate_limiter')->clear();
     }
