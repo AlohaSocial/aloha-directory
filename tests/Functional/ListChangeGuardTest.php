@@ -153,6 +153,7 @@ final class ListChangeGuardTest extends FunctionalTestCase
         $this->client->submit($form->form(['reason' => '']));
         self::assertCount(1, $this->publishedList('servers')['entries']);
         $this->client->submit($form->form(['reason' => 'Launch batch reviewed by the board.']));
+        $this->tick();
         self::assertCount(5, $this->publishedList('servers')['entries']);
     }
 }

@@ -10,8 +10,9 @@ Symfony 8.1, PHP 8.4+, Doctrine ORM on MariaDB 10.11+. Read `README.md` and `doc
 - **Lists** are rebuilt from the database by `App\Lists\ListBuilder` whenever their content hash changes; never write
   list files elsewhere. List format changes need the reference verifier (`App\Crypto\ListVerifier`,
   `tools/verify-list.mjs`) and `docs/lists.md` updated in the same change.
-- **Outbound HTTP** only through `App\Net\SafeHttpClient`. Slow work (domain verification, checks) runs as a
-  Messenger job (`App\Message\*`, queues `verify` and `checks`), never in a web request. Background jobs write
+- **Outbound HTTP** only through `App\Net\SafeHttpClient`. Slow work (domain verification, checks,
+  images, mail) runs as a Messenger job (`App\Message\*`, queues `verify`, `mail`, `media` and `checks`), never in a
+  web request or the minute job. Background jobs write
   their results through `ServerLifecycle::underLock()`; `Server` is optimistically locked.
 - **Curator decisions**: one curator decides (`CurationService::decide()`); there is no two-curator rule. Every
   decision goes to the audit log with its reason, and curators with a conflict of interest are excluded.

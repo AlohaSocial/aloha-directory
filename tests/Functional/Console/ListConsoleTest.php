@@ -31,8 +31,12 @@ final class ListConsoleTest extends FunctionalTestCase
         $crawler = $this->page('/console/lists');
         self::assertCount(3, $crawler->filter('div.grid3 section.card'));
         $this->submitForm($crawler, 'form[action$="/console/lists/rebuild"]');
-        $this->followFlash('success', 'Published: ', '/console/lists');
-        self::assertSelectorTextContains('main > .flash-success', 'servers#'.($serial + 1));
+        $this->followFlash('success', 'The lists are rebuilt and signed again within a minute.', '/console/lists');
+        self::assertSelectorTextContains('main', 'Requested; it runs within a minute.');
+        self::assertSame($serial, (int) $this->publishedList('servers')['serial'], 'nothing is signed in the web request');
+        self::assertCount(2, $this->tick()['builds']);
+        self::assertSame('manual', $this->latestBuild('servers')->reason);
+        self::assertSame([], $this->tick()['builds'], 'once');
 
         self::assertGreaterThan($serial, (int) $this->publishedList('servers')['serial']);
         self::assertGreaterThan($builds, \count($this->em->getRepository(ListBuild::class)->findAll()));
@@ -144,8 +148,13 @@ final class ListConsoleTest extends FunctionalTestCase
         self::assertCount(1, $this->publishedList('servers')['entries']);
 
         $this->submitForm($this->page('/console/lists'), 'form[action$="/servers/release"]', ['reason' => 'Launch batch reviewed by the board.']);
-        $crawler = $this->followFlash('success', 'Released and published: servers#', '/console/lists');
-        self::assertCount(0, $crawler->filter('[role="alert"] form'), 'nothing is held any more');
+        $crawler = $this->followFlash('success', 'Released; it is published within a minute.', '/console/lists');
+        self::assertCount(0, $crawler->filter('[role="alert"] form'), 'it cannot be released twice');
+        self::assertSelectorTextContains('[role="alert"]', 'Released. It is published within a minute.');
+        $this->post('/console/lists/servers/release', ['held_hash' => $held, 'reason' => 'Twice.']);
+        $this->followFlash('success', 'This change is released already');
+        $this->tick();
+        self::assertCount(0, $this->page('/console/lists')->filter('[role="alert"]'), 'nothing is held any more');
         self::assertCount(5, $this->publishedList('servers')['entries']);
         $entry = $this->lastAudit('list.released');
         self::assertSame('bob@nextcloud.test', $entry->actorLabel);

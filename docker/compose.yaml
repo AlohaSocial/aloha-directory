@@ -56,12 +56,12 @@ services:
     depends_on:
       app: { condition: service_started }
 
-  # Background jobs. "worker" serves domain verification first, then checks; "worker-checks" only
+  # Background jobs. "worker" serves domain verification first, then mail, images and checks; "worker-checks" only
   # runs checks, so a flood of verifications can never stop the hourly checks. Scale with --scale.
   worker:
     build: { context: .., dockerfile: docker/Dockerfile }
     restart: unless-stopped
-    command: ["php", "/app/bin/console", "messenger:consume", "verify", "checks", "--time-limit=3600", "--memory-limit=256M", "--no-interaction"]
+    command: ["php", "/app/bin/console", "messenger:consume", "verify", "mail", "media", "checks", "--time-limit=3600", "--memory-limit=256M", "--no-interaction"]
     environment:
       DATABASE_URL: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory?serverVersion=11.4.0-MariaDB&charset=utf8mb4
       LOCK_DSN: mysql://directory:${DIRECTORY_DB_PASSWORD:-change-me}@db:3306/directory

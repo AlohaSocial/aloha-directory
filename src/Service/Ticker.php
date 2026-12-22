@@ -19,8 +19,8 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Lock\LockFactory;
 
 /**
- * The job that runs every minute (concept 13.2): time-based state rules, pending media, list
- * rebuilds, and — when a list changed — the static website and the Git mirror.
+ * The job that runs every minute (concept 13.2): time-based state rules, jobs for pending images,
+ * list rebuilds, and — when a list changed — the static website and the Git mirror.
  *
  * A server that cannot be processed is logged and skipped, so one server never keeps the lists
  * from being published for all the others.
@@ -72,6 +72,7 @@ final class Ticker
                 }
             }
 
+            $lock->refresh();
             $media = 0;
             try {
                 // The output directory was lost or moved: publish everything again, not only the lists.
@@ -81,12 +82,13 @@ final class Ticker
                     $this->auditChain->restoreMissingHeads();
                     $renderSite = $renderSite || $restored;
                 }
-                $media = $this->media->processPending();
+                $media = $this->media->queuePending();
             } catch (\Throwable $e) {
                 $this->logger->error('Pending images or missing files could not be processed.', ['exception' => $e]);
                 $this->recover();
             }
 
+            $lock->refresh();
             try {
                 $builds = $this->lists->buildDue($force, $force ? 'manual' : 'change');
                 $site = false;
@@ -94,6 +96,7 @@ final class Ticker
                     $this->site->build();
                     $site = true;
                 }
+                $lock->refresh();
                 $mirror = $this->mirror->push($builds);
             } catch (\Throwable $e) {
                 // Publishing failed: app:tick reports it, LAST_TICK stays old so app:monitor does too.

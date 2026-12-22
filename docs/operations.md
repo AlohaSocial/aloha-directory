@@ -8,7 +8,7 @@ Two small VMs behind a CDN are enough:
 
 - **Web/app hosts**: nginx and PHP-FPM.
 - **One cron host**: or both hosts, if `lock_dsn` points at the database.
-- **Background workers** under systemd or as containers: one running `bin/console messenger:consume verify checks --time-limit=3600 --memory-limit=256M` and one running `messenger:consume checks …`, so verification requests can never starve the checks. They verify new domains and run the hourly checks. Add workers to check faster.
+- **Background workers** under systemd or as containers: one running `bin/console messenger:consume verify mail media checks --time-limit=3600 --memory-limit=256M` and one running `messenger:consume checks …`, so verification requests can never starve the checks. They verify new domains, send mail, fetch logos and banners, and run the hourly checks. Add workers to check faster.
 - **MariaDB 10.11+**: nightly dumps plus binary logs for point-in-time restore.
 
 Curator sessions and rate-limiter state are stored in the database in production, so any host can answer any request.
@@ -73,6 +73,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
   - the minute or hourly job not running;
   - a list held by the change guard;
   - a job waiting too long in a queue (no worker running?) or failed jobs;
+  - 20 or more mails that could not be sent (kept for 14 days);
   - one server taking more than half of all newcomers;
   - an audit chain that does not verify, or entries not chained.
 
@@ -131,7 +132,7 @@ A listed server that becomes blocked is paused by the next hourly check.
   - `config.php`;
   - the list key files.
 
-  The **output directory** needs no backup: when its files are gone, the next minute job writes them again. It takes `keys.json` and the audit heads from the database (after checking their signatures), signs new lists, renders the website, and fetches the logos and banners from the servers again, 20 servers per minute. `bin/console app:tick --force` does the same for files that are missing one by one. Only the files of images that no server uses any more are lost.
+  The **output directory** needs no backup: when its files are gone, the next minute job writes them again. It takes `keys.json` and the audit heads from the database (after checking their signatures), signs new lists, renders the website, and fetches the logos and banners from the servers again, 200 servers per minute. `bin/console app:tick --force` does the same for files that are missing one by one. Only the files of images that no server uses any more are lost.
 - **After restoring an old database**, serials still only go up. A serial is `max(previous + 1, current Unix time)`, so a restored database can never publish a serial that clients have already seen.
 - **If a `keys.json` was installed after that backup was made**, install the newest one again with `bin/console app:keys:install`, so a key you revoked since then does not come back. Installing the key set that is on record already is allowed and only writes its file.
 - **If the backup is from the same day**, the audit head published that day may name entries that the database lost. `app:maintenance` keeps the published file, tells the curators once, and publishes the next head the day after.
@@ -144,6 +145,6 @@ A listed server that becomes blocked is paused by the next hourly check.
 | Signing fails | `app:tick` logs the reason (missing or unreadable key file, file permissions, key not in key set). The lists keep their last version and stay valid for 30 days. |
 | Surge of new users | Full servers drop out of signup within a minute. Curators can fast-track waiting applications (*Queue → Waiting list*) and ask featured admins to raise their limits. |
 | A listed server is hostile | Any single curator can *Pause now*. The list is rebuilt within a minute. |
-| New servers stay "queued" in verification | No worker is running: start `messenger:consume verify checks`. `app:monitor` reports it. |
+| New servers stay "queued" in verification | No worker is running: start `messenger:consume verify mail media checks`. `app:monitor` reports it. |
 | A list is held | See *List change guard* above. |
 | A curator lost all passkeys | They sign in with a recovery code and add a new passkey. Without codes, an admin deactivates the account and invites the person again. |

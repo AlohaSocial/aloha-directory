@@ -29,7 +29,7 @@ final class PublishingCommandsTest extends ConsoleCommandTestCase
         $first = $this->clock->now()->getTimestamp();
         [$exit, $output] = $this->console('app:tick');
         self::assertSame(0, $exit);
-        self::assertSame("Evaluated 0 servers, processed 0 media, published: servers#{$first}, search#{$first}, website rendered.", $output);
+        self::assertSame("Evaluated 0 servers, queued 0 image jobs, published: servers#{$first}, search#{$first}, website rendered.", $output);
         self::assertSame([], $this->publishedList('servers')['entries']);
         self::assertSame([], array_column($this->publishedList('search')['entries'], 'domain'), 'only the built-in search providers');
         foreach (self::SITE_PAGES as $page) {
@@ -40,14 +40,14 @@ final class PublishingCommandsTest extends ConsoleCommandTestCase
         // Nothing changed: quiet for cron, unless asked.
         $this->clock->sleep(60);
         self::assertSame([0, ''], $this->console('app:tick'));
-        self::assertSame([0, 'Evaluated 0 servers, processed 0 media, published: nothing.'], $this->console('app:tick', verbose: true));
-        self::assertSame([0, 'Evaluated 0 servers, processed 0 media, published: nothing, website rendered.'], $this->console('app:tick', ['--site' => true], true));
+        self::assertSame([0, 'Evaluated 0 servers, queued 0 image jobs, published: nothing.'], $this->console('app:tick', verbose: true));
+        self::assertSame([0, 'Evaluated 0 servers, queued 0 image jobs, published: nothing, website rendered.'], $this->console('app:tick', ['--site' => true], true));
         self::assertCount(2, $this->em->getRepository(ListBuild::class)->findBy(['list' => ['servers', 'search']]));
 
         // --force re-signs both lists with higher serials, even within the same second.
         $now = $this->clock->now()->getTimestamp();
-        self::assertSame([0, "Evaluated 0 servers, processed 0 media, published: servers#{$now}, search#{$now}, website rendered."], $this->console('app:tick', ['--force' => true]));
-        self::assertSame([0, \sprintf('Evaluated 0 servers, processed 0 media, published: servers#%d, search#%d, website rendered.', $now + 1, $now + 1)], $this->console('app:tick', ['--force' => true]));
+        self::assertSame([0, "Evaluated 0 servers, queued 0 image jobs, published: servers#{$now}, search#{$now}, website rendered."], $this->console('app:tick', ['--force' => true]));
+        self::assertSame([0, \sprintf('Evaluated 0 servers, queued 0 image jobs, published: servers#%d, search#%d, website rendered.', $now + 1, $now + 1)], $this->console('app:tick', ['--force' => true]));
         self::assertSame($now + 1, $this->publishedList('servers')['serial']);
         $builds = $this->em->getRepository(ListBuild::class)->findBy(['list' => 'servers', 'serial' => (string) ($now + 1)]);
         self::assertSame('manual', $builds[0]->reason);

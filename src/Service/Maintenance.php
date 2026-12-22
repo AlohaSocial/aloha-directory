@@ -61,6 +61,7 @@ final class Maintenance
             'invites_purged' => $this->purgeInvites($now),
             'list_builds_purged' => $this->purgeListBuilds($now),
             'check_history_purged' => (int) $this->connection->executeStatement('DELETE FROM server_check_daily WHERE day < ?', [$now->modify('-400 days')->format('Y-m-d')]),
+            'failed_mails_purged' => $this->purgeFailedMails($now),
             'media_deleted' => $this->media->collectGarbage(),
             'media_requeued' => $this->media->requeueMissing(),
             'audit_heads_restored' => $this->auditChain->restoreMissingHeads(),
@@ -168,6 +169,20 @@ final class Maintenance
             ->where('i.expiresAt < :before')
             ->setParameter('before', $now->modify('-30 days'))
             ->getQuery()->execute();
+    }
+
+    private function purgeFailedMails(\DateTimeImmutable $now): int
+    {
+        // The table belongs to the database transport, which the tests do not use.
+        if (!$this->connection->createSchemaManager()->tablesExist(['messenger_messages'])) {
+            return 0;
+        }
+
+        return (int) $this->connection->executeStatement(
+            "DELETE FROM messenger_messages WHERE queue_name = 'failed_mail' AND created_at < ?",
+            [$now->modify('-14 days')],
+            [Types::DATETIME_IMMUTABLE],
+        );
     }
 
     private function purgeListBuilds(\DateTimeImmutable $now): int

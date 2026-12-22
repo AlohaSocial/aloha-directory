@@ -77,6 +77,13 @@ With **two application hosts**, run steps 2 and 4 on each host, but step 3 (migr
 - `bin/console messenger:stats` shows the queues emptying after the next hourly check run.
 - `app:tick -v` runs without errors.
 
+## Changes to the setup
+
+**22 December 2026: two new queues.** Mail and images are handled by the workers now, not by web requests and the minute job. Until a worker serves the new queues, no mail is sent and no logo is fetched, and `app:monitor` reports the waiting jobs.
+
+- With Docker, `compose.yaml` has the new command; `up -d` is enough.
+- On a server, change `aloha-directory-worker.service`: `ExecStart=… messenger:consume verify mail media checks …`, and add your `output_dir` to `ReadWritePaths`. Then `systemctl daemon-reload` and restart the worker.
+
 ## Database migrations
 
 Migrations live in `migrations/` and run in order; each version brings the ones it needs. They only move forward.

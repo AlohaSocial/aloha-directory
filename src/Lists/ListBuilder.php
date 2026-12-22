@@ -78,6 +78,18 @@ final class ListBuilder
     }
 
     /**
+     * Has the minute job rebuild and re-sign every list, whether anything changed or not.
+     */
+    public function requestRebuild(): void
+    {
+        foreach (self::SIGNED_LISTS as $list) {
+            $state = $this->em->find(ListState::class, $list->value) ?? new ListState($list->value);
+            $state->forceRebuild = true;
+            $this->em->persist($state);
+        }
+    }
+
+    /**
      * @return array{entries: list<array<string, mixed>>, static: array<string, mixed>}
      */
     public function content(ListName $list): array
@@ -145,7 +157,7 @@ final class ListBuilder
             $fitted = $this->size->fit($held);
             $held = $fitted['content'];
             $partialHash = hash('sha256', JsonCanonicalizer::canonicalize($held));
-            if ($partialHash === $previous->entriesHash && !$resignDue && !$missing && !$force) {
+            if ($partialHash === $previous->entriesHash && !$resignDue && !$missing && !$force && !$state->forceRebuild) {
                 $this->em->flush();
 
                 return null;
@@ -175,7 +187,8 @@ final class ListBuilder
         $reason = match (true) {
             null !== $held => 'partial-held',
             $released => 'released',
-            $force || $state->forceRebuild => $trigger,
+            $force => $trigger,
+            $state->forceRebuild => 'manual', // requested in the console
             $changed => 'change',
             $missing => 'missing',
             default => 'resign',

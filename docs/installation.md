@@ -217,11 +217,11 @@ With two hosts, run cron on one of them, or on both with `lock_dsn` set to the d
 
 ### 8. Background workers
 
-Domain verification and the hourly checks run in two workers under systemd. Create `/etc/systemd/system/aloha-directory-worker.service`:
+Domain verification, mail, logos and banners, and the hourly checks run in two workers under systemd. Create `/etc/systemd/system/aloha-directory-worker.service`:
 
 ```ini
 [Unit]
-Description=Aloha Directory background worker (verification, then checks)
+Description=Aloha Directory background worker (verification, mail, images, then checks)
 After=network-online.target mariadb.service
 Wants=network-online.target
 
@@ -229,12 +229,12 @@ Wants=network-online.target
 User=www-data
 Group=www-data
 WorkingDirectory=/opt/aloha-directory
-ExecStart=/usr/bin/php bin/console messenger:consume verify checks --time-limit=3600 --memory-limit=256M --no-interaction
+ExecStart=/usr/bin/php bin/console messenger:consume verify mail media checks --time-limit=3600 --memory-limit=256M --no-interaction
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/aloha-directory/var
+ReadWritePaths=/opt/aloha-directory/var /srv/www
 PrivateTmp=true
 
 [Install]
@@ -248,7 +248,7 @@ systemctl daemon-reload
 systemctl enable --now aloha-directory-worker aloha-directory-worker-checks
 ```
 
-The first worker serves domain verification first and then checks. The second only runs checks, so a flood of verification requests can never stop them. A worker exits after an hour (or when told to after an upgrade), and systemd starts it again.
+`ReadWritePaths` names `var` and your `output_dir`, where the worker writes the images. The first worker serves domain verification first, then mail, images and checks. The second only runs checks, so a flood of verification requests can never stop them. A worker exits after an hour (or when told to after an upgrade), and systemd starts it again.
 
 Then continue with [the first curator](#the-first-curator).
 

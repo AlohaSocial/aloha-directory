@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Entity\Server;
+use App\Enum\ServerState;
 use App\Media\MediaFetcher;
 use App\Tests\Support\Fixtures;
 use App\Tests\Support\FunctionalTestCase;
@@ -154,16 +155,16 @@ final class MediaFetcherTest extends FunctionalTestCase
         $this->responses[$url] = static fn (): MockResponse => new MockResponse('', ['http_code' => 503]);
         $this->newServer(['logo' => $url]);
 
-        self::assertSame(1, $this->fetcher()->processPending());
-        self::assertSame(0, $this->fetcher()->processPending(), 'not again at once');
+        self::assertSame(1, $this->processPending());
+        self::assertSame(0, $this->processPending(), 'not again at once');
         $this->clock->sleep(5 * 60);
-        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertSame(1, $this->processPending());
         $this->clock->sleep(5 * 60);
-        self::assertSame(0, $this->fetcher()->processPending(), 'the second pause is longer');
+        self::assertSame(0, $this->processPending(), 'the second pause is longer');
 
         $this->serve($url, self::png(64, 64));
         $this->clock->sleep(25 * 60);
-        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertSame(1, $this->processPending());
         $server = $this->server('media.example.org');
         self::assertNotNull($server->logoHash);
         self::assertNull($server->mediaPending);
@@ -179,7 +180,7 @@ final class MediaFetcherTest extends FunctionalTestCase
         $this->responses[$url] = static fn (): MockResponse => new MockResponse('', ['http_code' => 503]);
         $attempts = 0;
         for ($hour = 0; $hour < 24 * 8; ++$hour) {
-            $attempts += $this->fetcher()->processPending();
+            $attempts += $this->processPending();
             $this->clock->sleep(3600);
         }
         self::assertSame(8, $attempts);
@@ -190,26 +191,26 @@ final class MediaFetcherTest extends FunctionalTestCase
         // The same profile again: the admin repaired the image.
         $this->serve($url, self::png(64, 64));
         $this->api('PUT', '/api/v1/servers/social.example.org/profile', Fixtures::profile('social.example.org'), $fake);
-        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertSame(1, $this->processPending());
         self::assertNotNull($this->server('social.example.org')->logoHash);
 
         // And once it is there, the same profile fetches nothing.
         $this->api('PUT', '/api/v1/servers/social.example.org/profile', Fixtures::profile('social.example.org'), $fake);
-        self::assertSame(0, $this->fetcher()->processPending());
+        self::assertSame(0, $this->processPending());
     }
 
     public function testANewUrlDoesNotWaitForTheRetryOfTheOldOne(): void
     {
         $fake = $this->enrolServer('social.example.org');
         $this->responses['https://social.example.org/logo.png'] = static fn (): MockResponse => new MockResponse('', ['http_code' => 503]);
-        self::assertSame(1, $this->fetcher()->processPending());
-        self::assertSame(0, $this->fetcher()->processPending());
+        self::assertSame(1, $this->processPending());
+        self::assertSame(0, $this->processPending());
 
         $this->serve('https://social.example.org/new.png', self::png(64, 64));
         $profile = Fixtures::profile('social.example.org');
         $profile['identity']['logo_url'] = 'https://social.example.org/new.png';
         $this->api('PUT', '/api/v1/servers/social.example.org/profile', $profile, $fake);
-        self::assertSame(1, $this->fetcher()->processPending());
+        self::assertSame(1, $this->processPending());
         self::assertNull($this->server('social.example.org')->mediaError);
     }
 
@@ -238,9 +239,9 @@ final class MediaFetcherTest extends FunctionalTestCase
         }
         $this->newServer(null, 'none.example.org');
 
-        self::assertSame(2, $this->fetcher()->processPending(2));
-        self::assertSame(1, $this->fetcher()->processPending(20));
-        self::assertSame(0, $this->fetcher()->processPending(20));
+        self::assertSame(2, $this->processPending(2));
+        self::assertSame(1, $this->processPending(20));
+        self::assertSame(0, $this->processPending(20));
     }
 
     public function testGarbageCollectionKeepsReferencedAndRecentFiles(): void
@@ -293,7 +294,46 @@ final class MediaFetcherTest extends FunctionalTestCase
         self::assertFileExists("{$dir}/{$hash}.webp");
     }
 
+    public function testAJobIsQueuedOnceAndAgainOnlyWhenItSeemsLost(): void
+    {
+        $this->serve('https://cdn.example.net/l.png', self::png(64, 64));
+        $this->newServer(['logo' => 'https://cdn.example.net/l.png']);
+
+        self::assertSame(1, $this->fetcher()->queuePending());
+        self::assertSame([], $this->fetched, 'the minute job fetches nothing itself');
+        $this->clock->sleep(60);
+        self::assertSame(0, $this->fetcher()->queuePending(), 'not a second time while the first job waits');
+        $this->clock->sleep(30 * 60);
+        self::assertSame(1, $this->fetcher()->queuePending());
+
+        self::assertSame(2, $this->runJobs());
+        self::assertSame(['https://cdn.example.net/l.png'], $this->fetched, 'the second job finds nothing left to do');
+        self::assertNotNull($this->server('media.example.org')->logoHash);
+    }
+
+    public function testImagesOfAServerThatLeftAreNotFetched(): void
+    {
+        $server = $this->newServer(['logo' => 'https://cdn.example.net/l.png']);
+        self::assertSame(1, $this->fetcher()->queuePending());
+        $server = $this->server('media.example.org');
+        $server->state = ServerState::Withdrawn;
+        $this->em->flush();
+        $this->runJobs();
+        self::assertSame([], $this->fetched);
+    }
+
     // --- helpers -------------------------------------------------------------------------------
+
+    /**
+     * What the minute job and the workers do together.
+     */
+    private function processPending(int $limit = 200): int
+    {
+        $queued = $this->fetcher()->queuePending($limit);
+        $this->runJobs();
+
+        return $queued;
+    }
 
     /**
      * @param array<string, string>|null $pending

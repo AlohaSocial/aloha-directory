@@ -1,6 +1,6 @@
 # Background jobs (concept 13.1). The queues live in the database, so no extra service is needed;
-# `bin/console messenger:consume verify checks` runs in the "worker" container and takes the
-# verify queue first (an admin is waiting for it).
+# `bin/console messenger:consume verify mail media checks` runs in the "worker" container and takes
+# the queues in this order (somebody is waiting for the first ones).
 framework:
     messenger:
         failure_transport: failed
@@ -16,10 +16,23 @@ framework:
             checks:
                 dsn: 'doctrine://default?queue_name=checks&auto_setup=0'
                 retry_strategy: { max_retries: 1, delay: 300000 }
+            # A mail server that is down for a while must not lose mail: tried for about five hours.
+            mail:
+                dsn: 'doctrine://default?queue_name=mail&auto_setup=0'
+                retry_strategy: { max_retries: 5, delay: 60000, multiplier: 4 }
+                failure_transport: failed_mail
+            # Failed fetches are scheduled again by App\Media\MediaFetcher, not here.
+            media:
+                dsn: 'doctrine://default?queue_name=media&auto_setup=0'
+                retry_strategy: { max_retries: 0 }
+            # Apart from the other failures: anybody can enter an address that does not exist.
+            failed_mail: 'doctrine://default?queue_name=failed_mail&auto_setup=0'
             failed: 'doctrine://default?queue_name=failed&auto_setup=0'
         routing:
             App\Message\VerifyEnrolment: verify
             App\Message\CheckServer: checks
+            App\Message\FetchMedia: media
+            Symfony\Component\Mailer\Messenger\SendEmailMessage: mail
 
 when@test:
     framework:
@@ -27,4 +40,8 @@ when@test:
             transports:
                 verify: 'test-queue://verify'
                 checks: 'test-queue://checks'
+                media: 'test-queue://media'
+                # Mail is handled at once, so tests see it right after the action.
+                mail: 'sync://'
+                failed_mail: 'test-queue://failed_mail'
                 failed: 'test-queue://failed'

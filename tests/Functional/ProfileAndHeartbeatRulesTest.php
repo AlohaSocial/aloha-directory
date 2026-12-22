@@ -23,8 +23,9 @@ final class ProfileAndHeartbeatRulesTest extends FunctionalTestCase
     public function testRemovingTheLogoForgetsTheFetchedImage(): void
     {
         $fake = $this->enrolServer(self::DOMAIN);
-        // The minute job fetches it.
-        self::assertSame(1, static::getContainer()->get(MediaFetcher::class)->processPending());
+        // The minute job queues it, a worker fetches it.
+        self::assertSame(1, static::getContainer()->get(MediaFetcher::class)->queuePending());
+        $this->runJobs();
         $server = $this->server(self::DOMAIN);
         self::assertNotNull($server->logoHash, 'the logo was fetched');
         self::assertNull($server->mediaPending);
