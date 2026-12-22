@@ -36,6 +36,9 @@ final readonly class DirectorySettings
         // Lists (concept 8.2, 13.2)
         'list_validity_days' => 30,
         'resign_after_hours' => 24,
+        // Largest servers.json or search.json in bytes. Clients refuse larger ones, so long texts are
+        // left out of the list before it gets there (App\Lists\ListSizeLimiter).
+        'list_max_bytes' => 2_000_000,
         // Change guard: a build that adds or removes more than this share of the entries (and more
         // than the minimum) is held until a curator releases it.
         'list_change_guard_percent' => 10,
@@ -55,6 +58,7 @@ final readonly class DirectorySettings
         'alarm_min_free_places' => 1000,
         'alarm_list_age_hours' => 26,
         'alarm_change_pending_minutes' => 10,
+        'alarm_list_size_percent' => 75,
         // Rate limits for anonymous endpoints, per IP and hour
         'enrol_per_ip_hour' => 10,
         'reports_per_ip_hour' => 5,

@@ -14,7 +14,11 @@ namespace App\Crypto;
  */
 final class ListVerifier
 {
-    private const MAX_ENVELOPE_BYTES = 2_000_000;
+    /**
+     * Bounds memory, not trust. The directory publishes at most list_max_bytes (config.php), which
+     * stays at 2 MB until clients with that older limit are gone.
+     */
+    public const MAX_ENVELOPE_BYTES = 8_000_000;
     private const MAX_SIGNATURES = 8;
     private const CLOCK_SKEW_SECONDS = 300;
 

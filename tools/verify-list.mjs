@@ -11,7 +11,7 @@ import { createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-const MAX_ENVELOPE_BYTES = 2_000_000;
+const MAX_ENVELOPE_BYTES = 8_000_000;
 const MAX_SIGNATURES = 8;
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 

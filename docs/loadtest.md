@@ -30,7 +30,8 @@ For scale: 5,000 servers sending one heartbeat per hour is 1.4 requests per seco
    ```
 
    The command prints the domain suffix, `.loadtest.<directory host>`. Only the operator controls that name, so nothing is ever sent to a third party.
-5. Publish the list. Adding thousands of servers at once trips the [change guard](../SECURITY.md), so release the held build in the console under *List builds*, with "load test" as the reason.
+5. Set `'list_max_bytes' => 8_000_000` in staging's `thresholds`. With the default of 2 MB, 5,000 servers do not fit and most would be left out ([Size limit](lists.md#size-limit)).
+6. Publish the list. Adding thousands of servers at once trips the [change guard](../SECURITY.md), so release the held build in the console under *List builds*, with "load test" as the reason.
 
 ## Running
 

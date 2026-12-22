@@ -103,6 +103,9 @@ return [
         // Lists (concept 8.2, 13.2)
         // 'list_validity_days' => 30,
         // 'resign_after_hours' => 24,
+        // Clients refuse a list above their size limit: 2 MB in Aloha Social before the limit was
+        // raised to 8 MB. Raise this (8_000_000 at most) only when the older versions are gone.
+        // 'list_max_bytes' => 2_000_000,
         // A build adding or removing more than this share of the entries (and more than the
         // minimum number) is held until a curator releases it in the console.
         // 'list_change_guard_percent' => 10,
@@ -124,6 +127,7 @@ return [
         // 'alarm_min_free_places' => 1000,
         // 'alarm_list_age_hours' => 26,
         // 'alarm_change_pending_minutes' => 10,
+        // 'alarm_list_size_percent' => 75,       // of list_max_bytes
 
         // Anonymous endpoints, per IP address and hour
         // 'enrol_per_ip_hour' => 10,

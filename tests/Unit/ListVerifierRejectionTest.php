@@ -298,7 +298,7 @@ final class ListVerifierRejectionTest extends TestCase
         yield 'signature entry is a string' => [json_encode(['payload' => $payload, 'signatures' => ['abc']]), 'Malformed signature entry'];
         yield 'signature without sig' => [json_encode(['payload' => $payload, 'signatures' => [['kid' => 'a', 'alg' => 'Ed25519']]]), 'Malformed signature entry'];
         yield 'too deeply nested' => [json_encode(['payload' => $payload, 'signatures' => [$sig], 'x' => [[[[[[[[1]]]]]]]]]), 'not valid JSON'];
-        yield 'too large' => ['{"payload":"'.str_repeat('A', 2_000_001).'","signatures":[]}', 'too large'];
+        yield 'too large' => ['{"payload":"'.str_repeat('A', ListVerifier::MAX_ENVELOPE_BYTES).'","signatures":[]}', 'too large'];
     }
 
     public function testSignedPayloadThatIsNotAnObjectIsRejected(): void

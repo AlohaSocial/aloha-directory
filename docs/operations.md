@@ -56,7 +56,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
   - servers by state;
   - servers with free places and the total of free places;
   - heartbeats in the last hour;
-  - the age of each list;
+  - the age and the size of each list, and how many entries were shortened or left out for size;
   - how long a change has waited for a rebuild;
   - the oldest item in the curator queue;
   - client-reported verification failures;
@@ -69,6 +69,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
   - fewer than 1,000 free places;
   - no list signed for 26 hours;
   - a change waiting more than 10 minutes;
+  - a list at 75% of its largest size, or full ([Size limit](lists.md#size-limit));
   - the minute or hourly job not running;
   - a list held by the change guard;
   - a job waiting too long in a queue (no worker running?) or failed jobs;

@@ -8,6 +8,7 @@ use App\Crypto\Base64Url;
 use App\Curation\Covenant;
 use App\Entity\AuditHead;
 use App\Entity\Complaint;
+use App\Entity\Server;
 use App\Entity\TransparencyEntry;
 use App\Entity\TransparencyReport;
 use App\Enum\ListName;
@@ -89,7 +90,7 @@ final class SiteBuilder
             'keys/index.html' => ['site/keys.html.twig', ['keyset' => $this->keys->installed()['payload'] ?? null, 'root_keys' => array_map(Base64Url::encode(...), $this->keys->rootKeys())]],
         ];
         $history = $this->history->forEntries($entries);
-        foreach ($entries as $entry) {
+        foreach ($this->withLongTexts($entries) as $entry) {
             $pages['servers/'.$entry['domain'].'/index.html'] = ['site/server.html.twig', ['server' => $entry, 'history' => $history[$entry['domain']] ?? null]];
         }
 
@@ -102,6 +103,34 @@ final class SiteBuilder
         $this->copyAssets();
 
         return $written;
+    }
+
+    /**
+     * A list close to its size limit leaves out long descriptions and rules (App\Lists\ListSizeLimiter).
+     * The pages of those servers still show them.
+     *
+     * @param list<array<string, mixed>> $entries
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function withLongTexts(array $entries): array
+    {
+        $short = [];
+        foreach ($entries as $i => $entry) {
+            if ([] === ($entry['rules'] ?? []) || !isset($entry['long_description'])) {
+                $short[(string) $entry['domain']] = $i;
+            }
+        }
+        foreach ([] === $short ? [] : $this->em->getRepository(Server::class)->findBy(['domain' => array_map(strval(...), array_keys($short))]) as $server) {
+            $entry = &$entries[$short[$server->domain]];
+            $entry['long_description'] ??= $server->profile['identity']['long_description'] ?? null;
+            if ([] === ($entry['rules'] ?? [])) {
+                $entry['rules'] = $server->profile['terms']['rules'] ?? [];
+            }
+            unset($entry);
+        }
+
+        return $entries;
     }
 
     /**
