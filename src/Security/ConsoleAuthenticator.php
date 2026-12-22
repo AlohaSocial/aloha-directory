@@ -85,6 +85,10 @@ final class ConsoleAuthenticator extends AbstractLoginFormAuthenticator
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
     {
         $this->logger->notice('Curator sign-in failed.', ['reason' => $exception->getMessageKey()]);
+        if (true === $request->attributes->get(ConsoleLoginRateLimiter::ACCOUNT_THROTTLED)) {
+            // Only a complete, correct sign-in gets through now; a failure does not say what was wrong.
+            $exception = new AccountThrottledException('', 0, $exception);
+        }
 
         return parent::onAuthenticationFailure($request, $exception);
     }

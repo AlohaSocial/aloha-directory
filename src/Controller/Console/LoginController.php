@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Console;
 
 use App\Curation\CurationException;
+use App\Security\AccountThrottledException;
 use App\Security\CuratorAccounts;
 use App\Security\Passkeys;
 use App\Security\SecondFactorListener;
@@ -27,7 +28,12 @@ final class LoginController extends AbstractController
         $response = $this->render('console/login.html.twig', [
             'last_email' => $auth->getLastUsername(),
             // Never say which of e-mail, password or passkey was wrong.
-            'error' => null === $error ? null : (str_contains($error->getMessageKey(), 'Too many') ? 'Too many failed attempts. Please wait a while and try again.' : 'The e-mail address, password or passkey is not correct.'),
+            'error' => match (true) {
+                null === $error => null,
+                $error instanceof AccountThrottledException => 'There were too many failed sign-ins for this account. For now, only the correct password together with a passkey or recovery code gets in.',
+                str_contains($error->getMessageKey(), 'Too many') => 'Too many failed attempts. Please wait a while and try again.',
+                default => 'The e-mail address, password or passkey is not correct.',
+            },
             'expired' => $request->query->getBoolean('expired'),
             'passkey_options' => $passkeys->requestOptions($request->getSession(), SecondFactorListener::PURPOSE),
         ], new Response(null, null === $error ? 200 : 401));

@@ -246,15 +246,38 @@ final class SecurityReviewTest extends FunctionalTestCase
         $alice = $this->createCurator('alice@nextcloud.test');
         static::getContainer()->get(\App\Security\RecoveryCodes::class)->regenerate($alice);
         $this->em->flush();
+        // Someone with the password guesses recovery codes from many addresses.
         for ($i = 0; $i < 20; ++$i) {
             $this->client->setServerParameter('REMOTE_ADDR', '198.51.100.'.intdiv($i, 4));
             $this->consoleLogin('alice@nextcloud.test', recoveryCode: 'AAAA-BBBB-CCCC');
             self::assertResponseStatusCodeSame(401);
+            self::assertSelectorTextContains('main [role="alert"]', 'The e-mail address, password or passkey is not correct.');
         }
-        // From yet another address, even the right passkey is refused now.
+        // From yet another address, a wrong guess no longer says anything about what was wrong.
+        $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.9');
+        $this->consoleLogin('alice@nextcloud.test', recoveryCode: 'DDDD-EEEE-FFFF');
+        self::assertResponseStatusCodeSame(401);
+        self::assertSelectorTextContains('main [role="alert"]', 'too many failed sign-ins for this account');
+        $this->consoleLogin('alice@nextcloud.test', 'wrong password');
+        self::assertResponseStatusCodeSame(401);
+        self::assertSelectorTextContains('main [role="alert"]', 'too many failed sign-ins for this account');
+    }
+
+    public function testStrangersCannotLockACuratorOutOfTheConsole(): void
+    {
+        $this->createCurator('alice@nextcloud.test');
+        // Someone who only knows the e-mail address uses up the per-account limit from many addresses.
+        for ($i = 0; $i < 25; ++$i) {
+            $this->client->setServerParameter('REMOTE_ADDR', '198.51.100.'.intdiv($i, 4));
+            $this->consoleLogin('alice@nextcloud.test', 'wrong password');
+            self::assertResponseStatusCodeSame(401);
+        }
+        self::assertSelectorTextContains('main [role="alert"]', 'too many failed sign-ins for this account');
+
+        // Alice still gets in with her password and passkey, from any address.
         $this->client->setServerParameter('REMOTE_ADDR', '203.0.113.9');
         $this->consoleLogin('alice@nextcloud.test');
-        self::assertResponseStatusCodeSame(401);
+        self::assertResponseRedirects('https://directory.test-aloha.social/console');
     }
 
     public function testAbuseTestMailsAreThrottledPerServer(): void

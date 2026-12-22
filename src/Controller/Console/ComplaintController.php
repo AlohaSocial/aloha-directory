@@ -43,6 +43,9 @@ final class ComplaintController extends AbstractConsoleController
 
         return $this->render('console/complaint.html.twig', [
             'complaint' => $complaint,
+            // A curator with a conflict may read the complaint, like the server page, but neither
+            // learns who reported the server nor acts on it (CurationService refuses that too).
+            'conflict' => $this->curation->conflict($this->curator(), $complaint->server),
             'categories' => Complaint::CATEGORIES,
             'thread' => $this->em->getRepository(Comment::class)->findBy(['complaint' => $complaint], ['createdAt' => 'ASC']),
         ]);
