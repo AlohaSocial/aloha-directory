@@ -195,6 +195,8 @@ POST /api/v1/servers/{domain}/key           (signed with the CURRENT key)
 
 If the old key is lost, enrol again with a new key and prove the domain with a new challenge. The listing state is kept, and the previous admin contact is told by e-mail that the key was replaced.
 
+A server may change its profile 50 times a day (`profile_changes_per_server_day`); beyond that, the API answers `429 rate_limited` with `Retry-After`. Sending an unchanged profile does not count.
+
 If a write collides with a curator decision or the directory's own jobs, the API answers `409 conflict` with `Retry-After`; repeat the request.
 
 ## 8. What the server app also needs (concept 6.5, 9.3, 10)

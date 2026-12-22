@@ -23,6 +23,11 @@ final class MaintenanceCommand
                 $io->writeln(\sprintf('%-28s %d', $name, $count));
             }
         }
+        if ([] !== $failed = $this->maintenance->failedSteps()) {
+            $io->error('Failed: '.implode(', ', $failed).'. The other steps ran; see the log for the cause.');
+
+            return Command::FAILURE;
+        }
 
         return Command::SUCCESS;
     }

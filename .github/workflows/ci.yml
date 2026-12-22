@@ -118,3 +118,22 @@ jobs:
       # Starts the image through its entrypoint, which must be executable.
       - name: Container starts
         run: docker run --rm aloha-directory:ci php -v
+      # Without a database password nothing may start with a guessable one.
+      - name: Compose file
+        run: |
+          touch config.php && mkdir -p keys
+          if docker compose -f docker/compose.yaml config --quiet; then echo 'compose accepted a missing DIRECTORY_DB_PASSWORD'; exit 1; fi
+          DIRECTORY_DB_PASSWORD=test docker compose -f docker/compose.yaml config --quiet
+      - name: nginx delivers the static files as intended
+        run: |
+          mkdir -p www/lists/v1 www/media www/assets
+          php -r 'echo json_encode(array_fill(0, 500, "example.org"));' > www/lists/v1/servers.json
+          head -c 2000 /dev/urandom > www/media/test.webp
+          cp public/assets/site.css www/assets/
+          echo '<!doctype html><title>Test</title>' > www/index.html
+          docker run --detach --name web --publish 8080:8080 --add-host app:127.0.0.1 \
+            --volume "$PWD/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            --volume "$PWD/docker/nginx-snippets:/etc/nginx/snippets:ro" \
+            --volume "$PWD/www:/srv/www:ro" nginx:1.27-alpine
+          sleep 3
+          tools/check-web.sh http://localhost:8080 || { docker logs web; exit 1; }

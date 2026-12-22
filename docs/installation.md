@@ -99,6 +99,8 @@ The [compose file](../docker/compose.yaml) runs MariaDB, PHP-FPM (`app`), two ba
    chmod 600 docker/.env
    ```
 
+   Without it, `docker compose` refuses to start.
+
 4. **Keys.** Put the list key file and the signed `keys.json` into `keys/`. The PHP user in the image is `www-data` with uid and gid 82:
 
    ```sh
@@ -212,6 +214,8 @@ Create `/etc/cron.d/aloha-directory`:
 30 3 * * *       www-data  php /opt/aloha-directory/bin/console app:maintenance --no-interaction
 0 6 1 1,4,7,10 * www-data  php /opt/aloha-directory/bin/console app:transparency:report --no-interaction
 ```
+
+Run the daily job once by hand, so `app:monitor` does not report it as missing until the first night: `sudo -u www-data bin/console app:maintenance`.
 
 With two hosts, run cron on one of them, or on both with `lock_dsn` set to the database.
 

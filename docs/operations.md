@@ -40,6 +40,10 @@ The list builder verifies every list with the same code clients use before publi
 3. Configure both keys in `list_signing_keys`. Every list now carries two signatures.
 4. After 30 days, sign a key set with the old key `revoked`, install it, and remove the old key from `config.php`.
 
+### Renewing keys.json
+
+A key set is valid for a year (`--validity-days` of `app:keys:sign-keyset`). Clients go on using an expired key set, but they drop every list once the `not_after` of its last active list key has passed, if one is set. `app:monitor` warns 45 days before either date (`alarm_keys_expiry_days`), which leaves time to get the offline machine out: sign a key set with the same list keys and the next serial, and install it.
+
 ### A compromised list key
 
 1. Sign and install a key set that marks it `revoked`, and remove it from `config.php`.
@@ -60,7 +64,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
   - how long a change has waited for a rebuild;
   - the oldest item in the curator queue;
   - client-reported verification failures;
-  - the age of the cron jobs;
+  - the age of the cron jobs, and the time until `keys.json` expires;
   - waiting background jobs and the age of the oldest per queue;
   - whether a list is held by the change guard;
   - how concentrated newcomers are (Herfindahl index and the largest server's share);
@@ -70,7 +74,8 @@ The apps and the server app must ship a new pinned root key. This is why the roo
   - no list signed for 26 hours;
   - a change waiting more than 10 minutes;
   - a list at 75% of its largest size, or full ([Size limit](lists.md#size-limit));
-  - the minute or hourly job not running;
+  - the minute, hourly or daily job not running (the daily job counts when all of its steps worked);
+  - `keys.json` expiring within 45 days ([Renewing keys.json](#renewing-keysjson));
   - a list held by the change guard;
   - a job waiting too long in a queue (no worker running?) or failed jobs;
   - 20 or more mails that could not be sent (kept for 14 days);
@@ -79,7 +84,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
 
   Wire it into your alerting.
 - **`GET /healthz`** is for the load balancer.
-- **Serial jumps**: alert on a serial that does not come from your own builds. The Git mirror and the `list_build` table hold the full history.
+- **Serial jumps**: alert on a serial that does not come from your own builds. The Git mirror holds the full history, the `list_build` table every build of the last 14 days and the last one of each day before.
 
 ## Curators
 
@@ -120,10 +125,12 @@ A listed server that becomes blocked is paused by the next hourly check.
 | Unverified enrolments | 7 days |
 | Logos and banners (`media/`) | while a server references them, plus 90 days, so apps with an older list still find them |
 | Replay-protection records | 10 minutes |
-| IP addresses | never stored; only hashed rate-limiter keys, which expire after one hour; nginx and PHP-FPM log no IPs |
-| Audit log, list builds, transparency entries | permanent (list builds: `list_build_retention_days`, 10 years by default) |
+| IP addresses | never stored; only hashed rate-limiter keys, which expire after one hour and are deleted daily; nginx and PHP-FPM log no IPs |
+| Audit log, transparency entries, key sets | permanent |
+| List builds | every build for 14 days (`list_build_full_days`), then the last one of each day for 10 years (`list_build_retention_days`) |
+| Console sessions | until signed out or expired (`session_idle_minutes`, at most a day) |
 
-`app:maintenance` applies the retention rules daily. All periods are `thresholds` in `config.php`.
+`app:maintenance` applies the retention rules daily. Its steps are independent: when one fails, the others still run, the command says which one failed and exits with status 1. All periods are `thresholds` in `config.php`.
 
 ## Backups and restore
 

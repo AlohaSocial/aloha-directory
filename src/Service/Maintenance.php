@@ -15,9 +15,12 @@ use App\Audit\AuditHeadConflict;
 use App\Fairness\FairnessCalculator;
 use App\Site\SiteBuilder;
 use App\Lists\MirrorPusher;
+use App\Enum\ListName;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 
@@ -25,9 +28,15 @@ use Psr\Log\LoggerInterface;
  * Daily retention and cleanup (concept 11.2): heartbeats are aggregated after 90 days, admin
  * contacts are removed a year after a server left, reporter contacts after a complaint closed,
  * and expired enrolments, invites and replay records are deleted. The audit log is permanent.
+ *
+ * The steps do not depend on each other: one that fails is logged and reported, and the others,
+ * above all the check of the audit chain, still run.
  */
 final class Maintenance
 {
+    /** @var list<string> */
+    private array $failed = [];
+
     public function __construct(
         private readonly Connection $connection,
         private readonly EntityManagerInterface $em,
@@ -43,38 +52,100 @@ final class Maintenance
         private readonly LoggerInterface $logger,
         private readonly FairnessCalculator $fairness,
         private readonly SiteBuilder $site,
+        private readonly ManagerRegistry $doctrine,
     ) {
     }
 
     /**
-     * @return array<string, int>
+     * @return array<string, int> what each step did; a step that failed is missing (see failedSteps())
      */
     public function run(): array
     {
         $now = $this->clock->now();
-        $result = [
-            'heartbeats_aggregated' => $this->aggregateHeartbeats($now),
-            'nonces_purged' => $this->replayGuard->purgeExpired($now),
-            'enrolments_expired' => $this->purgeExpiredEnrolments($now),
-            'admin_contacts_removed' => $this->purgeAdminContacts($now),
-            'reporter_contacts_removed' => $this->purgeReporterContacts($now),
-            'invites_purged' => $this->purgeInvites($now),
-            'list_builds_purged' => $this->purgeListBuilds($now),
-            'check_history_purged' => (int) $this->connection->executeStatement('DELETE FROM server_check_daily WHERE day < ?', [$now->modify('-400 days')->format('Y-m-d')]),
-            'failed_mails_purged' => $this->purgeFailedMails($now),
-            'media_deleted' => $this->media->collectGarbage(),
-            'media_requeued' => $this->media->requeueMissing(),
-            'audit_heads_restored' => $this->auditChain->restoreMissingHeads(),
+        $this->failed = [];
+        $steps = [
+            'heartbeats_aggregated' => fn (): int => $this->aggregateHeartbeats($now),
+            'nonces_purged' => fn (): int => $this->replayGuard->purgeExpired($now),
+            'enrolments_expired' => fn (): int => $this->purgeExpiredEnrolments($now),
+            'admin_contacts_removed' => fn (): int => $this->purgeAdminContacts($now),
+            'reporter_contacts_removed' => fn (): int => $this->purgeReporterContacts($now),
+            'invites_purged' => fn (): int => $this->purgeInvites($now),
+            'list_builds_purged' => fn (): int => $this->purgeListBuilds($now),
+            'check_history_purged' => fn (): int => (int) $this->connection->executeStatement('DELETE FROM server_check_daily WHERE day < ?', [$now->modify('-400 days')->format('Y-m-d')]),
+            'failed_mails_purged' => fn (): int => $this->purgeFailedMails($now),
+            'rate_limits_purged' => fn (): int => $this->purgeRateLimits($now),
+            'sessions_purged' => fn (): int => $this->purgeSessions($now),
+            'media_deleted' => fn (): int => $this->media->collectGarbage(),
+            'media_requeued' => fn (): int => $this->media->requeueMissing(),
+            'audit_heads_restored' => fn (): int => $this->auditChain->restoreMissingHeads(),
+            'fairness_hhi_permille' => fn (): int => $this->updateFairness(),
         ];
-        $fairness = $this->fairness->recompute();
-        $this->state->set(SystemStateStore::FAIRNESS, (string) json_encode(array_intersect_key($fairness, array_flip(['window_days', 'total_new_accounts', 'featured', 'hhi', 'top_share', 'top3_share']))));
-        $result['fairness_hhi_permille'] = (int) round($fairness['hhi'] * 1000);
-        $this->audit->system('maintenance.run', null, $result);
-        $this->state->set(SystemStateStore::LAST_MAINTENANCE, $now->format(\DATE_ATOM));
-        $this->em->flush();
-
+        $result = [];
+        foreach ($steps as $name => $step) {
+            $this->step($name, function () use (&$result, $name, $step): void {
+                $count = $step();
+                $this->em->flush();
+                $result[$name] = $count;
+            });
+        }
+        $this->step('audit_entry', function () use ($result): void {
+            $this->audit->system('maintenance.run', null, $result + ([] === $this->failed ? [] : ['failed_steps' => $this->failed]));
+            $this->em->flush();
+        });
         // Seal everything up to now (including the entry above), publish today's head and check the
         // whole chain against every head published so far.
+        $this->step('audit_head', $this->publishAuditHead(...));
+        $this->step('audit_verification', function (): void {
+            $this->verifyAuditChain();
+        });
+        // Daily, so uptime charts, check histories and audit heads on the website stay current.
+        $this->step('website', function (): void {
+            $this->site->build();
+        });
+        if ([] === $this->failed) {
+            // Only a complete run counts: app:monitor raises an alarm when this gets old.
+            $this->state->set(SystemStateStore::LAST_MAINTENANCE, $now->format(\DATE_ATOM));
+            $this->em->flush();
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return list<string> the steps of the last run that failed
+     */
+    public function failedSteps(): array
+    {
+        return $this->failed;
+    }
+
+    /**
+     * @param \Closure(): void $work
+     */
+    private function step(string $name, \Closure $work): void
+    {
+        try {
+            $work();
+        } catch (\Throwable $e) {
+            $this->failed[] = $name;
+            $this->logger->error('A step of the daily maintenance failed; the others still run.', ['step' => $name, 'exception' => $e]);
+            if (!$this->em->isOpen()) {
+                $this->doctrine->resetManager();
+            }
+            $this->em->clear();
+        }
+    }
+
+    private function updateFairness(): int
+    {
+        $fairness = $this->fairness->recompute();
+        $this->state->set(SystemStateStore::FAIRNESS, (string) json_encode(array_intersect_key($fairness, array_flip(['window_days', 'total_new_accounts', 'featured', 'hhi', 'top_share', 'top3_share']))));
+
+        return (int) round($fairness['hhi'] * 1000);
+    }
+
+    private function publishAuditHead(): void
+    {
         $this->auditChain->seal(true);
         $head = null;
         try {
@@ -86,11 +157,6 @@ final class Maintenance
         if (null !== $head) {
             $this->mirror->pushFile('transparency/audit/'.$head->day.'.json', $head->envelope, 'Audit chain head '.$head->day.' (entry '.$head->seq.')');
         }
-        $this->verifyAuditChain();
-        // Daily, so uptime charts, check histories and audit heads on the website stay current.
-        $this->site->build();
-
-        return $result;
     }
 
     /**
@@ -171,10 +237,24 @@ final class Maintenance
             ->getQuery()->execute();
     }
 
+    /**
+     * Not with the schema manager: it does not see the tables that schema_filter hides.
+     */
+    private function tableExists(string $table): bool
+    {
+        try {
+            $this->connection->fetchOne('SELECT 1 FROM '.$table.' WHERE 1 = 0');
+
+            return true;
+        } catch (TableNotFoundException) {
+            return false;
+        }
+    }
+
     private function purgeFailedMails(\DateTimeImmutable $now): int
     {
         // The table belongs to the database transport, which the tests do not use.
-        if (!$this->connection->createSchemaManager()->tablesExist(['messenger_messages'])) {
+        if (!$this->tableExists('messenger_messages')) {
             return 0;
         }
 
@@ -185,13 +265,53 @@ final class Maintenance
         );
     }
 
+    /**
+     * Counters of the rate limiter. The cache only drops a row when the same key is read again, and
+     * the key is a hash of an IP address, so most rows would stay for ever.
+     */
+    private function purgeRateLimits(\DateTimeImmutable $now): int
+    {
+        if (!$this->tableExists('cache_items')) {
+            return 0; // the tests keep the cache in memory
+        }
+
+        return (int) $this->connection->executeStatement(
+            'DELETE FROM cache_items WHERE item_lifetime IS NOT NULL AND item_lifetime + item_time <= ?', [$now->getTimestamp()], [Types::INTEGER],
+        );
+    }
+
+    /**
+     * Expired sessions. PHP's own garbage collection is switched off in the packages of Debian and
+     * others, and it would only run by chance.
+     */
+    private function purgeSessions(\DateTimeImmutable $now): int
+    {
+        if (!$this->tableExists('sessions')) {
+            return 0;
+        }
+
+        // Despite its name, sess_lifetime is the time the session expires.
+        return (int) $this->connection->executeStatement('DELETE FROM sessions WHERE sess_lifetime < ?', [$now->getTimestamp()], [Types::INTEGER]);
+    }
+
+    /**
+     * Every build for a while, then the last one of each day, then none. The latest build of each
+     * list always stays, and so does every key set: the audit heads are verified with their keys.
+     */
     private function purgeListBuilds(\DateTimeImmutable $now): int
     {
-        return (int) $this->connection->executeStatement(
-            // The latest build of each list is always kept.
-            'DELETE FROM list_build WHERE issued_at < ? AND id NOT IN (SELECT id FROM (SELECT MAX(id) AS id FROM list_build GROUP BY list) latest)',
-            [$now->modify('-'.$this->settings->int('list_build_retention_days').' days')],
-            [Types::DATETIME_IMMUTABLE],
+        $keys = ListName::Keys->value;
+        $expired = (int) $this->connection->executeStatement(
+            'DELETE FROM list_build WHERE issued_at < ? AND list <> ? AND id NOT IN (SELECT id FROM (SELECT MAX(id) AS id FROM list_build GROUP BY list) latest)',
+            [$now->modify('-'.$this->settings->int('list_build_retention_days').' days'), $keys],
+            [Types::DATETIME_IMMUTABLE, Types::STRING],
+        );
+        $before = $now->modify('-'.$this->settings->int('list_build_full_days').' days')->setTime(0, 0);
+
+        return $expired + (int) $this->connection->executeStatement(
+            'DELETE FROM list_build WHERE issued_at < ? AND list <> ? AND id NOT IN (SELECT id FROM (SELECT MAX(id) AS id FROM list_build GROUP BY list, DATE(issued_at)) last_of_day)',
+            [$before, $keys],
+            [Types::DATETIME_IMMUTABLE, Types::STRING],
         );
     }
 }

@@ -76,9 +76,11 @@ final class RateLimits
                 'account_confirm' => 20,
                 // Comments and complaint responses, per authenticated server (only it can use its quota).
                 'server_message' => $this->settings->int('messages_per_server_day'),
+                // Each change is an audit entry, and possibly an image to fetch and a new list.
+                'profile_change' => $this->settings->int('profile_changes_per_server_day'),
                 default => throw new \LogicException('Unknown limiter '.$name),
             },
-            'interval' => 'server_message' === $name ? '1 day' : '1 hour',
+            'interval' => \in_array($name, ['server_message', 'profile_change'], true) ? '1 day' : '1 hour',
         ], new CacheStorage($this->cache));
     }
 }

@@ -146,6 +146,7 @@ final class MetricsTest extends FunctionalTestCase
         $state = $this->store();
         $state->set(SystemStateStore::LAST_TICK, 'x');
         $state->set(SystemStateStore::LAST_CHECK_RUN, 'x');
+        $state->set(SystemStateStore::LAST_MAINTENANCE, 'x');
         foreach (['servers', 'search'] as $name) {
             $list = new ListState($name);
             $list->lastBuiltAt = $now->modify('-26 hours');

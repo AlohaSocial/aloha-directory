@@ -164,6 +164,9 @@ final class ServerApiController extends AbstractController
         $server = $this->auth->authenticate($request, $domain, $body['raw']);
         $profile = $validator->validate($body['data']);
         $contact = $body['data']['contact_email'] ?? null;
+        if ($this->lifecycle->changesProfile($server, $profile)) {
+            $this->limits->consume('profile_change', 'server:'.$server->id);
+        }
         $result = $this->lifecycle->acceptProfile($server, $profile, \is_string($contact) ? $contact : null);
         $this->em->flush();
 

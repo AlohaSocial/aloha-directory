@@ -53,17 +53,22 @@ final readonly class DirectorySettings
         'heartbeat_retention_days' => 90,
         'admin_contact_retention_days' => 365,
         'reporter_contact_retention_days' => 90,
+        // Every list build is kept this long, then the last one of each day (list_build_retention_days).
+        'list_build_full_days' => 14,
         'list_build_retention_days' => 3650,
         // Monitoring alarms (concept 13.8)
         'alarm_min_free_places' => 1000,
         'alarm_list_age_hours' => 26,
         'alarm_change_pending_minutes' => 10,
         'alarm_list_size_percent' => 75,
+        'alarm_keys_expiry_days' => 45,
         // Rate limits for anonymous endpoints, per IP and hour
         'enrol_per_ip_hour' => 10,
         'reports_per_ip_hour' => 5,
         // Messages from a server to the curators (comments and complaint responses), per server and day
         'messages_per_server_day' => 20,
+        // Profiles that change something, per server and day; sending the same profile again is free
+        'profile_changes_per_server_day' => 50,
         // Curator console
         'session_idle_minutes' => 30,
         'session_absolute_hours' => 8,
