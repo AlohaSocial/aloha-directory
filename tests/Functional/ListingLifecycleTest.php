@@ -27,7 +27,7 @@ final class ListingLifecycleTest extends FunctionalTestCase
         self::assertSame(ServerState::Listed, $server->state);
         self::assertNotNull($server->nextReviewAt);
 
-        $result = $this->tick();
+        $result = $this->tickAndFetchImages();
         self::assertNotEmpty($result['builds']);
         $payload = $this->publishedList('servers');
         self::assertCount(1, $payload['entries']);

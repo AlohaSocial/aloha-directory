@@ -32,7 +32,7 @@ final class TickCommand
             return Command::SUCCESS;
         }
         if ($io->isVerbose() || [] !== $result['builds']) {
-            $io->writeln(\sprintf('Evaluated %d servers, processed %d media, published: %s%s.',
+            $io->writeln(\sprintf('Evaluated %d servers, queued %d image jobs, published: %s%s.',
                 $result['evaluated'], $result['media'], [] === $result['builds'] ? 'nothing' : implode(', ', $result['builds']), $result['site'] ? ', website rendered' : ''));
         }
 

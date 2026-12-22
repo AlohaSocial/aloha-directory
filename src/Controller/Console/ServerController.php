@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Controller\Console;
 
-use App\Check\Checker;
 use App\Check\Checks;
 use App\Console\Diff;
 use App\Curation\Covenant;
@@ -19,6 +18,7 @@ use App\Enum\CommentVisibility;
 use App\Enum\Decision;
 use App\Enum\ServerState;
 use App\Lists\ServerListEntryFactory;
+use App\Message\CheckServer;
 use App\Net\DomainName;
 use App\Repository\AuditLogRepository;
 use App\Repository\ComplaintRepository;
@@ -29,6 +29,8 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/console/servers')]
@@ -196,13 +198,19 @@ final class ServerController extends AbstractConsoleController
     }
 
     #[Route('/{domain}/check', name: 'console_server_check', requirements: ['domain' => self::DOMAIN], methods: ['POST'])]
-    public function check(Request $request, string $domain, Checker $checker): RedirectResponse
+    public function check(Request $request, string $domain, MessageBusInterface $bus): RedirectResponse
     {
         $this->requireCsrf($request);
         $server = $this->server($domain);
-        $checker->run($server);
-        $this->em->flush();
-        $this->addFlash('success', 'The automatic checks ran again.');
+        if (null === $server->id || !$server->state->isActive()) {
+            $this->addFlash('error', 'Only enrolled servers are checked.');
+
+            return $this->redirect($this->url($server));
+        }
+        // On the queue the workers serve first: a curator waits for this, and the hourly checks of all
+        // servers may be running.
+        $bus->dispatch(new CheckServer($server->id), [new TransportNamesStamp(['verify'])]);
+        $this->addFlash('success', 'The automatic checks are running; reload this page in a minute to see the results.');
 
         return $this->redirect($this->url($server));
     }

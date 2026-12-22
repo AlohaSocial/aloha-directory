@@ -31,6 +31,7 @@ final class OutputRecoveryTest extends ConsoleCommandTestCase
         (new Filesystem())->remove($this->outputDir());
         $this->clock->sleep(60);
         self::assertSame(0, $this->console('app:tick')[0]);
+        $this->runJobs(); // the images come from the servers again
 
         self::assertSame($before, $this->files());
         self::assertSame($keys, file_get_contents($this->outputDir().'/lists/v1/keys.json'));
@@ -52,7 +53,7 @@ final class OutputRecoveryTest extends ConsoleCommandTestCase
         $this->tick();
         self::assertFileDoesNotExist($image, 'the minute job does not look for every file');
         $this->clock->sleep(60);
-        $this->tick(true);
+        $this->tickAndFetchImages(true);
         self::assertFileExists($image);
         self::assertFileExists($head);
 
@@ -60,7 +61,7 @@ final class OutputRecoveryTest extends ConsoleCommandTestCase
         $this->clock->sleep(86400);
         $this->heartbeat($this->fake('social.example.org'));
         self::assertSame(1, static::getContainer()->get(Maintenance::class)->run()['media_requeued']);
-        $this->tick();
+        $this->tickAndFetchImages();
         self::assertFileExists($image);
     }
 
@@ -127,7 +128,7 @@ final class OutputRecoveryTest extends ConsoleCommandTestCase
     {
         $this->installKeySet();
         $this->listServer($this->enrolServer('social.example.org'));
-        $this->tick();
+        $this->tickAndFetchImages();
         static::getContainer()->get(Maintenance::class)->run();
     }
 

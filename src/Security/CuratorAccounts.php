@@ -72,7 +72,7 @@ final class CuratorAccounts
         $this->em->flush();
 
         $url = $this->settings->publicUrl.'/console/invite/'.$token;
-        $this->notifier->send($email, 'You are invited as a curator', "You were invited to curate the Aloha Directory.\n\nSet your password and register a passkey here within 72 hours:\n{$url}");
+        $this->notifier->sendUnqueued($email, 'You are invited as a curator', "You were invited to curate the Aloha Directory.\n\nSet your password and register a passkey here within 72 hours:\n{$url}");
 
         return $url;
     }

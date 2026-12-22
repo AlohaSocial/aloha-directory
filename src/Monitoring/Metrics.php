@@ -22,6 +22,10 @@ use Psr\Clock\ClockInterface;
  */
 final class Metrics
 {
+    private const QUEUES = ['verify', 'mail', 'media', 'checks', 'failed', 'failed_mail'];
+    /** A few are normal: an admin or a stranger entered an address that does not exist. */
+    private const ALARM_FAILED_MAILS = 20;
+
     public function __construct(
         private readonly ServerRepository $servers,
         private readonly HeartbeatRepository $heartbeats,
@@ -138,7 +142,7 @@ final class Metrics
             $alarms[] = 'The checker (app:check) has not run for more than 3 hours.';
         }
 
-        foreach (['verify' => 600, 'checks' => 7200] as $queue => $limit) {
+        foreach (['verify' => 600, 'mail' => 900, 'media' => 7200, 'checks' => 7200] as $queue => $limit) {
             $age = $m['queues'][$queue]['oldest_seconds'] ?? 0;
             if ($age > $limit) {
                 $alarms[] = \sprintf('The oldest job in the %s queue has waited %d minutes. Is a worker (messenger:consume) running?', $queue, intdiv($age, 60));
@@ -146,6 +150,9 @@ final class Metrics
         }
         if (($m['queues']['failed']['waiting'] ?? 0) > 0) {
             $alarms[] = \sprintf('%d background jobs failed (bin/console messenger:failed:show).', $m['queues']['failed']['waiting']);
+        }
+        if (($m['queues']['failed_mail']['waiting'] ?? 0) >= self::ALARM_FAILED_MAILS) {
+            $alarms[] = \sprintf('%d mails could not be sent in the last days. Does the mail server work (mailer_dsn)?', $m['queues']['failed_mail']['waiting']);
         }
         $fairness = $m['fairness'];
         if (($fairness['featured'] ?? 0) >= 3 && ($fairness['total_new_accounts'] ?? 0) >= $this->settings->int('fairness_min_new_accounts')
@@ -264,11 +271,11 @@ final class Metrics
         $metric('newcomer_top_share', 'Share of new accounts taken by the largest featured server (7 days).', 'gauge');
         $out[] = 'aloha_directory_newcomer_top_share '.($m['fairness']['top_share'] ?? 0);
         $metric('queue_waiting_jobs', 'Background jobs waiting per queue.', 'gauge');
-        foreach (['verify', 'checks', 'failed'] as $queue) {
+        foreach (self::QUEUES as $queue) {
             $out[] = \sprintf('aloha_directory_queue_waiting_jobs{queue="%s"} %d', $queue, $m['queues'][$queue]['waiting'] ?? 0);
         }
         $metric('queue_oldest_job_seconds', 'Age of the oldest waiting job per queue.', 'gauge');
-        foreach (['verify', 'checks', 'failed'] as $queue) {
+        foreach (self::QUEUES as $queue) {
             $out[] = \sprintf('aloha_directory_queue_oldest_job_seconds{queue="%s"} %d', $queue, $m['queues'][$queue]['oldest_seconds'] ?? 0);
         }
         $metric('audit_unsealed_entries', 'Audit entries older than 10 minutes that are not chained yet.', 'gauge');

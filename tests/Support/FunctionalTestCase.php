@@ -127,7 +127,7 @@ abstract class FunctionalTestCase extends WebTestCase
     }
 
     /**
-     * Handles every queued background job, as `messenger:consume verify checks` would.
+     * Handles every queued background job, as `messenger:consume verify media checks` would.
      *
      * @return int the number of jobs handled
      */
@@ -139,7 +139,7 @@ abstract class FunctionalTestCase extends WebTestCase
         $handled = 0;
         do {
             $progress = false;
-            foreach (['verify', 'checks'] as $name) {
+            foreach (['verify', 'media', 'checks'] as $name) {
                 $transport = $container->get('messenger.transport.'.$name);
                 \assert($transport instanceof TestQueueTransport);
                 foreach ($transport->get() as $envelope) {
@@ -214,6 +214,22 @@ abstract class FunctionalTestCase extends WebTestCase
         $keys = $verifier->verifyKeySet((string) file_get_contents($dir.'keys.json'), null, $this->clock->now());
 
         return $verifier->verifyList((string) file_get_contents($dir.$list.'.json'), $keys['listKeys'], $list, null, $this->clock->now())['payload'];
+    }
+
+    /**
+     * The minute job, then the workers, then the minute job again if they fetched images: those go
+     * into the next list.
+     */
+    protected function tickAndFetchImages(bool $force = false): array
+    {
+        $result = $this->tick($force);
+        if ($result['media'] > 0) {
+            $this->runJobs();
+            $this->clock->sleep(60);
+            $this->tick();
+        }
+
+        return $result;
     }
 
     protected function tick(bool $force = false): array

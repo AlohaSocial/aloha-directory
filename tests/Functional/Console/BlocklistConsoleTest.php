@@ -130,11 +130,14 @@ final class BlocklistConsoleTest extends FunctionalTestCase
         // "Run checks now" twice: two failures of a critical check pause the server.
         $crawler = $this->page('/console/servers/social.example.org');
         $this->submitForm($crawler, 'form[action$="/social.example.org/check"]');
-        $crawler = $this->followFlash('success', 'The automatic checks ran again.', '/console/servers/social.example.org');
+        $this->followFlash('success', 'The automatic checks are running', '/console/servers/social.example.org');
+        self::assertSame(1, $this->runJobs());
+        $crawler = $this->page('/console/servers/social.example.org');
         self::assertSelectorTextContains('ul.checks', 'Blocked by "directory" (social.example.org): Hosts a harassment campaign.');
         self::assertSame(ServerState::Listed, $this->server('social.example.org')->state);
         $this->submitForm($crawler, 'form[action$="/social.example.org/check"]');
-        $this->followFlash('success', 'The automatic checks ran again.');
+        $this->followFlash('success', 'The automatic checks are running');
+        self::assertSame(1, $this->runJobs());
         $server = $this->server('social.example.org');
         self::assertSame(ServerState::Paused, $server->state);
         self::assertSame(PauseKind::Checks, $server->pauseKind);

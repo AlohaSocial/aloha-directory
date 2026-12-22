@@ -8,14 +8,14 @@ What runs, how to start and stop it, and the commands for everyday work. Key han
 |---|---|---|---|
 | nginx | Serves the signed lists, media and static website from `output_dir`; passes the API, the console and `/report` to PHP | `web` | `nginx` |
 | PHP-FPM | The application: server API and curator console | `app` | `php8.4-fpm` |
-| Worker | Domain verification first, then automatic checks | `worker` | `aloha-directory-worker` |
+| Worker | Domain verification first, then mail, logos and banners, and automatic checks | `worker` | `aloha-directory-worker` |
 | Checks worker | Automatic checks only, so verification floods cannot stop them | `worker-checks` | `aloha-directory-worker-checks` |
 | Cron | The four scheduled jobs below | `cron` | `/etc/cron.d/aloha-directory` |
 | MariaDB | Everything that is not a static file, including sessions, rate limits and the job queues | `db` | `mariadb` |
 
 | Schedule | Job | What it does |
 |---|---|---|
-| every minute | `app:tick` | Automatic pauses and resumes, logos and banners, list rebuild and daily re-sign, website, Git mirror, sealing the audit chain |
+| every minute | `app:tick` | Automatic pauses and resumes, jobs for logos and banners, list rebuild and daily re-sign, website, Git mirror, sealing the audit chain |
 | hourly at :07 | `app:check` | Queues one automatic check per enrolled server for the workers |
 | daily at 03:30 | `app:maintenance` | Retention, fairness factors, the daily audit chain head and its verification, website refresh |
 | quarterly | `app:transparency:report` | The quarterly transparency report |
@@ -56,6 +56,7 @@ Run them in the checkout as the PHP user: `sudo -u www-data bin/console …` on 
 | Rebuild and re-sign the lists and the website now | `app:tick --force --site` |
 | Check one server now | `app:check --domain=social.example.org` |
 | Run all checks without workers | `app:check --sync` |
+| See mail that could not be sent, and send it again | `messenger:failed:show --transport=failed_mail`, `messenger:failed:retry --transport=failed_mail` |
 | See the job queues | `messenger:stats` |
 | Look at failed jobs, retry them | `messenger:failed:show`, `messenger:failed:retry` |
 | Verify a published list like a client | `app:lists:verify /srv/www/lists/v1/servers.json --keyset=/srv/www/lists/v1/keys.json` |

@@ -11,7 +11,6 @@ use App\Enum\ListName;
 use App\Lists\ListBuilder;
 use App\Repository\ListBuildRepository;
 use App\Service\AuditLogger;
-use App\Service\Ticker;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -74,7 +73,7 @@ final class ListController extends AbstractConsoleController
      * curator looked at; if the content changed meanwhile, nothing is released.
      */
     #[Route('/{list}/release', name: 'console_lists_release', requirements: ['list' => 'servers|search'], methods: ['POST'])]
-    public function release(Request $request, string $list, Ticker $ticker, AuditLogger $audit, EntityManagerInterface $em): RedirectResponse
+    public function release(Request $request, string $list, AuditLogger $audit, EntityManagerInterface $em): RedirectResponse
     {
         $this->requireCsrf($request);
         $state = $em->find(ListState::class, $list);
@@ -82,6 +81,11 @@ final class ListController extends AbstractConsoleController
         $reason = trim(mb_substr((string) $request->request->get('reason', ''), 0, 1000));
         if (null === $state?->heldHash || !hash_equals($state->heldHash, $seen)) {
             $this->addFlash('error', 'The held change is different now (or was resolved). Please look again.');
+
+            return $this->redirectToRoute('console_lists');
+        }
+        if (null !== $state->releasedHash && hash_equals($state->releasedHash, $state->heldHash)) {
+            $this->addFlash('success', 'This change is released already; it is published within a minute.');
 
             return $this->redirectToRoute('console_lists');
         }
@@ -93,20 +97,20 @@ final class ListController extends AbstractConsoleController
         $state->releasedHash = $state->heldHash;
         $audit->curator($this->curator(), 'list.released', null, ['list' => $list, 'reason' => $reason] + ($state->heldSummary ?? []));
         $em->flush();
-        $result = $ticker->tick();
-        $this->addFlash('success', [] === $result['builds'] ? 'Released; it is published with the next minute job.' : 'Released and published: '.implode(', ', $result['builds']).'.');
+        // The minute job builds, signs and mirrors the lists; that can take longer than a web request may.
+        $this->addFlash('success', 'Released; it is published within a minute.');
 
         return $this->redirectToRoute('console_lists');
     }
 
     #[Route('/rebuild', name: 'console_lists_rebuild', methods: ['POST'])]
-    public function rebuild(Request $request, Ticker $ticker, AuditLogger $audit, EntityManagerInterface $em): RedirectResponse
+    public function rebuild(Request $request, ListBuilder $lists, AuditLogger $audit, EntityManagerInterface $em): RedirectResponse
     {
         $this->requireCsrf($request);
         $audit->curator($this->curator(), 'list.rebuild_requested');
+        $lists->requestRebuild();
         $em->flush();
-        $result = $ticker->tick(true, true);
-        $this->addFlash('success', [] === $result['builds'] ? 'Another build was running; try again in a minute.' : 'Published: '.implode(', ', $result['builds']).'.');
+        $this->addFlash('success', 'The lists are rebuilt and signed again within a minute.');
 
         return $this->redirectToRoute('console_lists');
     }

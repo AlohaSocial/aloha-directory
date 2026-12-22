@@ -6,6 +6,7 @@ namespace App\Media;
 
 use App\Entity\Server;
 use App\Lists\AtomicFileWriter;
+use App\Message\FetchMedia;
 use App\Net\FetchException;
 use App\Net\SafeHttpClient;
 use App\Repository\ServerRepository;
@@ -13,6 +14,7 @@ use App\Service\DirectorySettings;
 use App\Service\ServerLifecycle;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Fetches logos and banners named in profiles and republishes them as content-addressed WebP
@@ -45,18 +47,33 @@ final class MediaFetcher
         private readonly LoggerInterface $logger,
         private readonly ServerLifecycle $lifecycle,
         private readonly ClockInterface $clock,
+        private readonly MessageBusInterface $bus,
     ) {
     }
 
-    public function processPending(int $limit = 20): int
+    /**
+     * Queues a job for every server whose images are due. A slow image host then only occupies a
+     * worker; it never delays the lists.
+     *
+     * @return int the number of jobs queued
+     */
+    public function queuePending(int $limit = 200): int
     {
-        $done = 0;
+        $queued = 0;
         foreach ($this->servers->findWithPendingMedia($limit, $this->clock->now()) as $server) {
-            $this->processServer($server);
-            ++$done;
+            // Not again next minute; but should the job get lost, half an hour later.
+            $queued += $this->lifecycle->underLock($server, function (Server $server): int {
+                if (null === $server->mediaPending || null === $server->id) {
+                    return 0;
+                }
+                $server->mediaRetryAt = $this->clock->now()->modify('+30 minutes');
+                $this->bus->dispatch(new FetchMedia($server->id));
+
+                return 1;
+            });
         }
 
-        return $done;
+        return $queued;
     }
 
     public function processServer(Server $server): void
