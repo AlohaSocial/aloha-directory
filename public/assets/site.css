@@ -615,6 +615,10 @@ main {
   align-items: end;
 }
 
+.field-search {
+  grid-column: 1 / -1;
+}
+
 .field label {
   display: block;
   font-weight: 600;
@@ -623,6 +627,7 @@ main {
 
 select,
 input[type="text"],
+input[type="search"],
 input[type="email"],
 textarea {
   font: inherit;

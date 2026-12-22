@@ -25,14 +25,18 @@
         </div>
     {% else %}
         <form class="filters" id="server-filters" aria-labelledby="filters-title" hidden>
-            <h2 id="filters-title" class="visually-hidden">Filter servers</h2>
+            <h2 id="filters-title" class="visually-hidden">Search and filter servers</h2>
             <div class="filter-fields">
+                <div class="field field-search">
+                    <label for="filter-search">Search</label>
+                    <input type="search" id="filter-search" name="q" placeholder="Name, domain or description" autocomplete="off" maxlength="100">
+                </div>
                 <div class="field">
                     <label for="filter-language">Language</label>
                     <select id="filter-language" name="language" data-filter="languages">
                         <option value="">All languages</option>
                         {% for language in languages %}
-                            <option value="{{ language }}">{{ language }}</option>
+                            <option value="{{ language }}">{{ language|language_name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -41,7 +45,7 @@
                     <select id="filter-country" name="country" data-filter="country">
                         <option value="">All countries</option>
                         {% for country in countries %}
-                            <option value="{{ country }}">{{ country }}</option>
+                            <option value="{{ country }}">{{ country|country_name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -114,11 +118,11 @@
                         <dl class="facts">
                             <div>
                                 <dt>Languages</dt>
-                                <dd>{{ entry.languages|default([]) is empty ? 'Not stated' : entry.languages|join(', ') }}</dd>
+                                <dd>{{ entry.languages|default([]) is empty ? 'Not stated' : entry.languages|map(l => l|language_name)|join(', ') }}</dd>
                             </div>
                             <div>
                                 <dt>Hosted in</dt>
-                                <dd>{{ entry.region.hosting|default('Not stated') }}</dd>
+                                <dd>{{ entry.region.hosting is defined and entry.region.hosting ? entry.region.hosting|country_name : 'Not stated' }}</dd>
                             </div>
                             <div>
                                 <dt>Topic</dt>
@@ -164,6 +168,6 @@
             {% endfor %}
         </ul>
 
-        <p class="empty-state" id="no-match" hidden>No servers match these filters. Try another language or country, or reset the filters.</p>
+        <p class="empty-state" id="no-match" hidden>No servers match. Try another word, language or country, or reset the filters.</p>
     {% endif %}
 {% endblock %}

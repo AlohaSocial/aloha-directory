@@ -16,6 +16,7 @@ use App\Lists\AtomicFileWriter;
 use App\Lists\KeySetService;
 use App\Repository\ListBuildRepository;
 use App\Service\DirectorySettings;
+use App\Twig\PlaceNames;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -66,8 +67,9 @@ final class SiteBuilder
             }
             $topics[$entry['topic'] ?? 'general'] = true;
         }
-        ksort($languages);
-        ksort($countries);
+        // By the name visitors read, not by the code behind it.
+        uksort($languages, static fn (string|int $a, string|int $b): int => PlaceNames::language((string) $a) <=> PlaceNames::language((string) $b));
+        uksort($countries, static fn (string|int $a, string|int $b): int => PlaceNames::country((string) $a) <=> PlaceNames::country((string) $b));
         ksort($topics);
 
         $pages = [
