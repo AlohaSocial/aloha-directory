@@ -122,7 +122,7 @@ A listed server that becomes blocked is paused at once, by the import as well as
 | Heartbeats | 90 days, then aggregated per day (`heartbeat_daily`) |
 | Admin contact | while enrolled, plus 1 year after withdrawal, rejection or delisting |
 | Reporter e-mail of a complaint | until 90 days after the complaint is closed |
-| Unverified enrolments | 7 days |
+| Unverified enrolments | usable for 1 hour, deleted by the next daily job |
 | Logos and banners (`media/`) | while a server references them, plus 90 days, so apps with an older list still find them |
 | Replay-protection records | 10 minutes |
 | IP addresses | never stored; only hashed rate-limiter keys, which expire after one hour and are deleted daily; nginx and PHP-FPM log no IPs |

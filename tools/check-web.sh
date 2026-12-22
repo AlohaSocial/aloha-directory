@@ -39,4 +39,9 @@ for path in / /lists/v1/servers.json /media/test.webp /assets/site.css /lists/v1
     expect "$path enforces HTTPS"               "$path" '^strict-transport-security: max-age='
     expect "$path has nosniff"                  "$path" '^x-content-type-options: nosniff'
 done
+
+# Apps ask with the ETag they have; an unchanged list must not be sent again.
+etag=$(curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip' "$base/lists/v1/servers.json" | tr -d '\r' | sed -n 's/^[Ee][Tt][Aa][Gg]: //p')
+status=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Accept-Encoding: gzip' -H "If-None-Match: $etag" "$base/lists/v1/servers.json")
+if [ -n "$etag" ] && [ "$status" = 304 ]; then echo 'ok      an unchanged list is not sent again'; else echo "FAILED  an unchanged list is sent again (ETag $etag, status $status)"; failed=1; fi
 exit $failed

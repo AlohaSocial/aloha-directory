@@ -52,7 +52,7 @@ k6 run \
 | `HEARTBEAT_RATE` | 10 | Heartbeats per second; `SERVERS / HEARTBEAT_RATE` must be at least 300, because the directory accepts one heartbeat per server every 5 minutes |
 | `STATUS_RATE`, `LIST_RATE`, `PAGE_RATE` | 5, 50, 10 | Requests per second of the other scenarios |
 | `DURATION` | `5m` | Length of every scenario |
-| `MIN_VERSION` | `0.27.0` | Software version reported in the heartbeats |
+| `MIN_VERSION` | `0.27.0` | Software version reported in the heartbeats; at least `min_server_version` of the directory under test |
 
 The heartbeat scenario signs every request exactly as an Aloha server does (RFC 9421, Ed25519, a fresh nonce each time), so the test includes signature verification and replay protection. `tests/Functional/LoadtestTest.php` checks the k6 signing code against the directory's verifier.
 

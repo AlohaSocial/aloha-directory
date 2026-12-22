@@ -7,7 +7,7 @@ namespace App\Crypto;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Authenticated encryption for secrets at rest (TOTP seeds). Uses a dedicated key from
+ * Keyed hashes (recovery codes) and authenticated encryption for secrets at rest. Uses a dedicated key from
  * DIRECTORY_ENCRYPTION_KEY (base64url, 32 bytes) so that rotating APP_SECRET never locks curators out.
  */
 final class SecretBox
