@@ -82,11 +82,11 @@
             {% endif %}
             <div>
                 <dt>Languages</dt>
-                <dd>{{ server.languages|default([]) is empty ? 'Not stated' : server.languages|join(', ') }}</dd>
+                <dd>{{ server.languages|default([]) is empty ? 'Not stated' : server.languages|map(l => l|language_name)|join(', ') }}</dd>
             </div>
             <div>
                 <dt>Hosted in</dt>
-                <dd>{{ region.hosting|default('Not stated') }}</dd>
+                <dd>{{ region.hosting is defined and region.hosting ? region.hosting|country_name : 'Not stated' }}</dd>
             </div>
         </dl>
 
@@ -200,8 +200,8 @@
                 <section class="panel" aria-labelledby="h-region">
                     <h2 id="h-region">Where it is</h2>
                     <dl class="facts">
-                        <div><dt>Hosted in</dt><dd>{{ region.hosting|default('Not stated') }}</dd></div>
-                        <div><dt>Operator based in</dt><dd>{{ region.operator_seat|default('Not stated') }}</dd></div>
+                        <div><dt>Hosted in</dt><dd>{{ region.hosting is defined and region.hosting ? region.hosting|country_name : 'Not stated' }}</dd></div>
+                        <div><dt>Operator based in</dt><dd>{{ region.operator_seat is defined and region.operator_seat ? region.operator_seat|country_name : 'Not stated' }}</dd></div>
                         <div>
                             <dt>GDPR applies</dt>
                             <dd>
@@ -216,7 +216,7 @@
                 <section class="panel" aria-labelledby="h-audience">
                     <h2 id="h-audience">Who it is for</h2>
                     <dl class="facts">
-                        <div><dt>Languages</dt><dd>{{ server.languages|default([]) is empty ? 'Not stated' : server.languages|join(', ') }}</dd></div>
+                        <div><dt>Languages</dt><dd>{{ server.languages|default([]) is empty ? 'Not stated' : server.languages|map(l => l|language_name)|join(', ') }}</dd></div>
                         <div><dt>Topic</dt><dd>{{ server.topic|default('general')|capitalize }}</dd></div>
                         {% if server.audience is defined and server.audience is not empty %}
                             <div><dt>Audience</dt><dd>{{ server.audience }}</dd></div>
@@ -329,7 +329,7 @@
         </div>
 
         <aside class="report-hint" aria-label="Report this server">
-            <p>Something wrong with this server? <a href="/report">Report it to the curators</a>. The server admin sees what you write, but never who you are.</p>
+            <p>Something wrong with this server? <a href="/report?domain={{ server.domain|url_encode }}">Report it to the curators</a>. The server admin sees what you write, but never who you are.</p>
         </aside>
     </article>
 {% endblock %}
