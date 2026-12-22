@@ -26,14 +26,14 @@ jobs:
     name: Static analysis and lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: intl, sodium, pdo_sqlite
           coverage: none
           tools: composer:v2
-      - uses: ramsey/composer-install@v3
+      - uses: ramsey/composer-install@v4
       - run: composer validate --strict
       - run: composer audit
       - run: php vendor/bin/phpstan analyse --no-progress --memory-limit=1G
@@ -50,7 +50,7 @@ jobs:
       matrix:
         php: ['8.4', '8.5']
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -58,10 +58,10 @@ jobs:
           coverage: none
           tools: composer:v2
       # The reference list verifier and the load-test signer are tested against the PHP code.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: ramsey/composer-install@v3
+      - uses: ramsey/composer-install@v4
       # A skipped test is a test that did not run: fail instead of silently passing.
       - run: php vendor/bin/phpunit --fail-on-skipped --fail-on-incomplete
 
@@ -82,17 +82,17 @@ jobs:
       DB: mysql://root:root@127.0.0.1:3306
       DB_OPTIONS: serverVersion=11.4.0-MariaDB&charset=utf8mb4
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: intl, sodium, pdo_mysql, pdo_sqlite
           coverage: none
           tools: composer:v2
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: ramsey/composer-install@v3
+      - uses: ramsey/composer-install@v4
       # The migrations must produce exactly the schema the entities map (checked in the prod
       # environment, which knows the Messenger table).
       - name: Migrations match the entities
@@ -113,7 +113,7 @@ jobs:
     name: Docker image builds
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker build --file docker/Dockerfile --tag aloha-directory:ci .
       # Starts the image through its entrypoint, which must be executable.
       - name: Container starts
