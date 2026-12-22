@@ -282,7 +282,7 @@ final class Checker
     {
         $block = $this->blocklist->match($server->domain);
 
-        return null === $block ? [true, 'Not on any block list.'] : [false, \sprintf('Blocked by "%s" (%s): %s', $block->source, $block->domain, $block->reason)];
+        return null === $block ? [true, 'Not on any block list.'] : [false, BlocklistEnforcer::message($block)];
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller\Console;
 
+use App\Check\BlocklistEnforcer;
 use App\Entity\BlockedDomain;
 use App\Service\AuditLogger;
 use App\Service\Blocklist;
@@ -44,14 +45,15 @@ final class BlocklistController extends AbstractConsoleController
     }
 
     #[Route('/add', name: 'console_blocklist_add', methods: ['POST'])]
-    public function add(Request $request, Blocklist $blocklist): RedirectResponse
+    public function add(Request $request, Blocklist $blocklist, BlocklistEnforcer $enforcer): RedirectResponse
     {
         $this->requireCsrf($request);
         try {
             $block = $blocklist->add((string) $request->request->get('domain'), BlockedDomain::SOURCE_DIRECTORY, $this->text($request, 'reason', 500));
             $this->audit->curator($this->curator(), 'blocklist.added', null, ['domain' => $block->domain, 'reason' => $block->reason]);
             $this->em->flush();
-            $this->addFlash('success', \sprintf('%s is blocked.', $block->domain));
+            $paused = $enforcer->enforce($block->domain);
+            $this->addFlash('success', \sprintf('%s is blocked.', $block->domain).([] === $paused ? '' : ' Paused: '.implode(', ', $paused).'.'));
         } catch (\InvalidArgumentException $e) {
             $this->addFlash('error', $e->getMessage());
         }

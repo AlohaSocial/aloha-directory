@@ -119,34 +119,53 @@ final class BlocklistConsoleTest extends FunctionalTestCase
         self::assertSame([], $this->audit('blocklist.removed'));
     }
 
-    public function testBlockingAListedServerPausesItOnTheNextChecks(): void
+    public function testBlockingADomainPausesItsListedServersAtOnce(): void
     {
-        $this->listServer($this->enrolServer('social.example.org'));
+        $this->installKeySet();
+        foreach (['social.example.org', 'other.example.net'] as $domain) {
+            $this->listServer($this->enrolServer($domain));
+        }
+        $this->tick();
+        self::assertCount(2, $this->publishedList('servers')['entries']);
         $this->consoleLogin('bob@nextcloud.test');
-        $this->submitForm($this->page('/console/blocklist'), 'form[action$="/add"]', ['domain' => 'social.example.org', 'reason' => 'Hosts a harassment campaign.']);
-        $this->followFlash('success', 'social.example.org is blocked.');
-        self::assertSame(ServerState::Listed, $this->server('social.example.org')->state);
+        $this->submitForm($this->page('/console/blocklist'), 'form[action$="/add"]', ['domain' => 'example.org', 'reason' => 'Hosts a harassment campaign.']);
+        self::assertEmailCount(3); // the admin, and two curators
+        $this->followFlash('success', 'example.org is blocked. Paused: social.example.org.');
 
-        // "Run checks now" twice: two failures of a critical check pause the server.
-        $crawler = $this->page('/console/servers/social.example.org');
-        $this->submitForm($crawler, 'form[action$="/social.example.org/check"]');
-        $this->followFlash('success', 'The automatic checks are running', '/console/servers/social.example.org');
-        self::assertSame(1, $this->runJobs());
-        $crawler = $this->page('/console/servers/social.example.org');
-        self::assertSelectorTextContains('ul.checks', 'Blocked by "directory" (social.example.org): Hosts a harassment campaign.');
-        self::assertSame(ServerState::Listed, $this->server('social.example.org')->state);
-        $this->submitForm($crawler, 'form[action$="/social.example.org/check"]');
-        $this->followFlash('success', 'The automatic checks are running');
-        self::assertSame(1, $this->runJobs());
         $server = $this->server('social.example.org');
         self::assertSame(ServerState::Paused, $server->state);
         self::assertSame(PauseKind::Checks, $server->pauseKind);
-        $check = $this->em->getRepository(ServerCheck::class)->findOneBy(['server' => $server, 'name' => 'blocklist']);
-        self::assertNotNull($check);
-        self::assertFalse($check->passed);
-        self::assertSame(2, $check->consecutiveFailures);
+        self::assertStringContainsString('Blocked by "directory" (example.org): Hosts a harassment campaign.', (string) $server->pauseReason);
+        self::assertSame(ServerState::Listed, $this->server('other.example.net')->state);
+        $this->clock->sleep(60);
+        $this->tick();
+        self::assertSame(['other.example.net'], array_column($this->publishedList('servers')['entries'], 'domain'));
 
-        // Unknown or malformed domains.
+        $this->runJobs(); // the images
+
+        // The hourly check agrees, and brings the server back once the block is gone.
+        $crawler = $this->page('/console/servers/social.example.org');
+        self::assertSelectorTextContains('ul.checks', 'Blocked by "directory" (example.org): Hosts a harassment campaign.');
+        $this->submitForm($crawler, 'form[action$="/social.example.org/check"]');
+        $this->followFlash('success', 'The automatic checks are running', '/console/servers/social.example.org');
+        self::assertSame(1, $this->runJobs());
+        self::assertSame(ServerState::Paused, $this->server('social.example.org')->state);
+        $check = $this->em->getRepository(ServerCheck::class)->findOneBy(['server' => $this->server('social.example.org'), 'name' => 'blocklist']);
+        self::assertNotNull($check);
+        self::assertSame(3, $check->consecutiveFailures);
+        $block = $this->em->getRepository(BlockedDomain::class)->findOneBy(['domain' => 'example.org']);
+        self::assertNotNull($block);
+        $this->submitForm($this->page('/console/blocklist'), "form[action$=\"/console/blocklist/{$block->id}/remove\"]");
+        $this->followFlash('success', 'example.org is no longer blocked.');
+        $this->post('/console/servers/social.example.org/check');
+        self::assertSame(1, $this->runJobs());
+        self::assertSame(ServerState::Listed, $this->server('social.example.org')->state);
+    }
+
+    public function testUnknownDomainsCannotBeChecked(): void
+    {
+        $this->createCurator('bob@nextcloud.test');
+        $this->consoleLogin('bob@nextcloud.test');
         foreach (['/console/servers/unknown.example.org/check', '/console/servers/bad..domain/check'] as $path) {
             $this->post($path);
             self::assertResponseStatusCodeSame(404, $path);

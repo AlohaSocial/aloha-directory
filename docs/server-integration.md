@@ -41,7 +41,7 @@ Verification runs in the background. Poll `GET …/verify` every few seconds (it
 {"domain": "…", "status": "verified", "state": "applied", "key_id": "…"}
 ```
 
-The `error` codes are `challenge_unreachable`, `challenge_mismatch`, `nodeinfo_unavailable`, `not_aloha`, `version_too_old`, `challenge_expired` and `internal_error`. After a failure, fix the cause and call `POST …/verify` again. While a verification is queued, another `POST` adds nothing.
+The `error` codes are `challenge_unreachable`, `challenge_mismatch`, `nodeinfo_unavailable`, `not_aloha`, `version_too_old`, `challenge_expired` and `internal_error`. After a failure, fix the cause and call `POST …/verify` again. While a verification is queued, another `POST` adds nothing. `not_requested` means that nobody has called `POST …/verify` for this enrolment yet.
 
 The directory fetches the challenge and reads `/.well-known/nodeinfo`. `software.name` must be one of the configured Aloha identifiers, and the version must be at least the minimum version. The challenge expires after one hour. On success the server is in state `applied`, and from now on every request is signed with this key. The `contact_email` sent with the enrolment whose challenge the domain serves becomes the admin contact.
 

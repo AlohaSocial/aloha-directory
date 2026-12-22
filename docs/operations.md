@@ -113,7 +113,7 @@ The directory's own list is edited in the console. Shared lists are imported, an
 bin/console app:blocklist:import oliphant-tier0 _unified_tier0_blocklist.csv
 ```
 
-A listed server that becomes blocked is paused by the next hourly check.
+A listed server that becomes blocked is paused at once, by the import as well as in the console. When the block is removed, it returns to the list with the next hourly check.
 
 ## Retention (concept 11.2)
 

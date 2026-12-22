@@ -42,6 +42,26 @@ final class CurationRulesTest extends FunctionalTestCase
         self::assertSame([], $this->em->getRepository(Review::class)->findAll());
     }
 
+    public function testANewApplicationDoesNotCarryTheOldDecision(): void
+    {
+        $fake = $this->enrolServer(self::DOMAIN);
+        $this->listServer($fake);
+        $alice = $this->curator('alice@nextcloud.test');
+        $this->curation->decide($alice, $this->server(self::DOMAIN), Decision::Delist, ['rule' => 'active_moderation', 'public_reason' => 'Reports went unanswered.'], 'Complaint #1.');
+        self::assertSame('Reports went unanswered.', $this->server(self::DOMAIN)->decisionReason);
+
+        $this->clock->sleep(200 * 86400);
+        $this->enrolServer(self::DOMAIN);
+        $server = $this->server(self::DOMAIN);
+        self::assertSame(ServerState::Applied, $server->state);
+        self::assertNull($server->decisionReason);
+        self::assertNull($server->delistedAt);
+
+        // The contact is kept for a year after it leaves again, not a year after the old decision.
+        $this->api('DELETE', '/api/v1/servers/'.self::DOMAIN, null, $this->fake(self::DOMAIN));
+        self::assertNotNull($this->server(self::DOMAIN)->withdrawnAt);
+    }
+
     public function testOnlyAdminsRecordConflictsForOtherCurators(): void
     {
         $server = $this->bringToReview($this->enrolServer(self::DOMAIN));

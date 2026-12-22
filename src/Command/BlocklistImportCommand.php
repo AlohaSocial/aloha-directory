@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Check\BlocklistEnforcer;
 use App\Service\AuditLogger;
 use App\Service\Blocklist;
 use Doctrine\ORM\EntityManagerInterface;
@@ -19,6 +20,7 @@ final class BlocklistImportCommand
         private readonly Blocklist $blocklist,
         private readonly AuditLogger $audit,
         private readonly EntityManagerInterface $em,
+        private readonly BlocklistEnforcer $enforcer,
     ) {
     }
 
@@ -42,6 +44,9 @@ final class BlocklistImportCommand
         $this->audit->system('blocklist.imported', null, ['source' => $source] + $result);
         $this->em->flush();
         $io->success(\sprintf('%s: %d added, %d removed, %d lines skipped.', $source, $result['added'], $result['removed'], $result['skipped']));
+        if ([] !== $paused = $this->enforcer->enforce()) {
+            $io->warning('Listed servers that are blocked now and were paused: '.implode(', ', $paused).'.');
+        }
 
         return Command::SUCCESS;
     }
