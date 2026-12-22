@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Command;
 
 use App\Curation\CurationException;
+use App\Curation\CurationService;
 use App\Entity\BlockedDomain;
+use App\Enum\PauseKind;
+use App\Enum\ServerState;
 use App\Entity\CuratorInvite;
 use App\Service\Blocklist;
 use App\Tests\Support\ConsoleCommandTestCase;
@@ -42,6 +45,23 @@ final class AdminCommandsTest extends ConsoleCommandTestCase
 
         // Subdomains of a blocked domain are blocked too.
         self::assertSame('oliphant-tier0', static::getContainer()->get(Blocklist::class)->match('social.hate.example.net')?->source);
+    }
+
+    public function testImportPausesListedServersThatAreBlockedNow(): void
+    {
+        $this->listServer($this->enrolServer('social.hate.example.net'));
+        $this->listServer($this->enrolServer('fine.example.com'));
+        $curated = $this->listServer($this->enrolServer('social.spam.example.org'));
+        static::getContainer()->get(CurationService::class)->pause($this->curator('alice@nextcloud.test'), $curated, 'Investigating.');
+
+        [$exit, $output] = $this->console('app:blocklist:import', ['source' => 'oliphant-tier0', 'file' => $this->scratchFile($this->scratchDir(), 'tier0.csv', self::MASTODON_CSV)]);
+
+        self::assertSame(0, $exit);
+        self::assertOutputContains('were paused: social.hate.example.net.', $output);
+        self::assertSame(ServerState::Paused, $this->server('social.hate.example.net')->state);
+        self::assertSame(PauseKind::Checks, $this->server('social.hate.example.net')->pauseKind);
+        self::assertSame(ServerState::Listed, $this->server('fine.example.com')->state);
+        self::assertSame(PauseKind::Curator, $this->server('social.spam.example.org')->pauseKind, 'a curator\'s pause stays theirs');
     }
 
     public function testReimportReplacesOnlyItsOwnSource(): void

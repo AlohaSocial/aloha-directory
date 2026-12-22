@@ -56,4 +56,13 @@ class ServerCheck
             ++$this->consecutiveFailures;
         }
     }
+
+    /**
+     * A failure that needs no confirmation by a second check, such as a curator's block.
+     */
+    public function recordCertainFailure(string $message, \DateTimeImmutable $now, int $failuresBeforePause): void
+    {
+        $this->record(false, $message, $now);
+        $this->consecutiveFailures = max($this->consecutiveFailures, $failuresBeforePause);
+    }
 }

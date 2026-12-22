@@ -553,6 +553,10 @@ final class ServerLifecycle
         }
     }
 
+    /**
+     * Ends a pause. The dates of the last and the next review stay, and so does the approved profile:
+     * nobody reviewed the server again.
+     */
     public function resume(Server $server, ?\App\Entity\Curator $by, string $reason): void
     {
         $now = $this->clock->now();
@@ -564,6 +568,8 @@ final class ServerLifecycle
         $server->updatedAt = $now;
         if (null === $by) {
             $this->audit->system('server.resumed', $server, ['previous_kind' => $previousKind?->value, 'reason' => $reason]);
+        } else {
+            $this->audit->curator($by, 'server.resumed', $server, ['previous_kind' => $previousKind?->value, 'reason' => $reason]);
         }
     }
 
@@ -640,6 +646,10 @@ final class ServerLifecycle
         $server->pauseReason = null;
         $server->withdrawnAt = null;
         $server->rejectedAt = null;
+        // Left over, they would show the old decision to the new applicant, and count the retention
+        // of the admin contact from it.
+        $server->delistedAt = null;
+        $server->decisionReason = null;
         $server->approvedProfile = null;
         $server->pendingProfile = null;
         $server->profileRequested = null === $server->profile;

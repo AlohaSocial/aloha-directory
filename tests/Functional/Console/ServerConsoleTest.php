@@ -322,6 +322,9 @@ final class ServerConsoleTest extends FunctionalTestCase
         $this->followFlash('error', 'Please give a concern.');
         self::assertSame(ServerState::Listed, $this->server(self::DOMAIN)->state);
 
+        [$reviewed, $due] = [$this->server(self::DOMAIN)->reviewedAt, $this->server(self::DOMAIN)->nextReviewAt];
+        self::assertNotNull($due);
+        $this->clock->sleep(600);
         $this->submitForm($this->page(self::PAGE), 'form[action$="/pause"]', ['concern' => 'Investigating a data breach report.']);
         self::assertEmailCount(1);
         $crawler = $this->followFlash('success', 'The server is paused and leaves the list within a minute. The admin was told.', self::PAGE);
@@ -343,7 +346,10 @@ final class ServerConsoleTest extends FunctionalTestCase
         self::assertNull($this->server(self::DOMAIN)->pauseKind);
         $entry = $this->lastAudit('server.resumed', self::DOMAIN);
         self::assertSame('bob@nextcloud.test', $entry->actorLabel);
-        self::assertSame(['reason' => 'The report was unfounded.'], $entry->details);
+        self::assertSame(['previous_kind' => 'curator', 'reason' => 'The report was unfounded.'], $entry->details);
+        // Nobody reviewed the server again, so the next review is due when it was before.
+        self::assertEquals($due, $this->server(self::DOMAIN)->nextReviewAt);
+        self::assertEquals($reviewed, $this->server(self::DOMAIN)->reviewedAt);
     }
 
     public function testCuratorPauseReplacesAnAutomaticPause(): void

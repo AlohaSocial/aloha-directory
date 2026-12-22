@@ -313,8 +313,12 @@ final class CurationService
         switch ($decision) {
             case Decision::List:
                 $wasPaused = ServerState::Paused === $server->state;
-                $this->lifecycle->markListed($server);
-                $this->audit->curator($curator, $wasPaused ? 'server.resumed' : 'server.listed', $server, ['reason' => $reason]);
+                if ($wasPaused) {
+                    $this->lifecycle->resume($server, $curator, $reason);
+                } else {
+                    $this->lifecycle->markListed($server);
+                    $this->audit->curator($curator, 'server.listed', $server, ['reason' => $reason]);
+                }
                 $this->notifier->serverAdmin($server, $wasPaused ? 'Your listing is active again' : 'Your server is listed',
                     $wasPaused ? "{$server->domain} is listed in the Aloha Directory again." : "Welcome! {$server->domain} is now listed in the Aloha Directory. New people can find it in the Aloha apps within a few minutes.");
                 break;

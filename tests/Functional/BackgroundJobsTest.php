@@ -31,6 +31,30 @@ final class BackgroundJobsTest extends FunctionalTestCase
         self::assertSame('applied', $status['state']);
     }
 
+    public function testEnrollingAgainWithTheSameKeyIsNotReportedAsVerifiedTooEarly(): void
+    {
+        $url = '/api/v1/servers/social.example.org';
+        $fake = $this->enrolServer('social.example.org');
+        $this->clock->sleep(1);
+
+        // Anyone can enrol a domain with its public key; that does not disturb an active server.
+        $this->api('POST', '/api/v1/servers/enrol', ['domain' => 'social.example.org', 'public_key' => $fake->publicKey()], null, 201);
+        self::assertSame('verified', $this->api('GET', $url.'/verify', null, $fake)['status']);
+
+        $this->clock->sleep(1);
+        $this->api('DELETE', $url, null, $fake);
+        $this->clock->sleep(1);
+        $fake->challenge = $this->api('POST', '/api/v1/servers/enrol', ['domain' => 'social.example.org', 'public_key' => $fake->publicKey()], null, 201)['challenge'];
+        self::assertSame('not_requested', $this->api('GET', $url.'/verify', null, $fake)['status']);
+        $this->clock->sleep(1);
+        $this->api('POST', $url.'/verify', null, $fake, 202);
+        self::assertSame('queued', $this->api('GET', $url.'/verify', null, $fake)['status']);
+        self::assertSame(1, $this->runJobs());
+        $this->clock->sleep(1);
+        $status = $this->api('GET', $url.'/verify', null, $fake);
+        self::assertSame(['verified', 'applied'], [$status['status'], $status['state']]);
+    }
+
     public function testStrangersCannotReadTheStatus(): void
     {
         $fake = $this->fake('social.example.org');

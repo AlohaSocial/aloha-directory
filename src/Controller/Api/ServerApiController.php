@@ -130,13 +130,21 @@ final class ServerApiController extends AbstractController
     public function verifyStatus(Request $request, string $domain): JsonResponse
     {
         $auth = $this->auth->authenticatePendingOrCurrent($request, $domain, '');
-        if (!$auth['pending']) {
-            $server = $this->em->getRepository(Server::class)->findOneBy(['domain' => $domain]);
-
+        $server = $auth['pending'] ? null : $this->em->getRepository(Server::class)->findOneBy(['domain' => $domain]);
+        $now = $this->clock->now();
+        $enrolments = array_filter(
+            $this->em->getRepository(PendingEnrolment::class)->findBy(['domain' => $domain, 'keyId' => $auth['key_id']]),
+            // A server that enrols again with the key it had is not verified again yet. Without a
+            // verify call (which only the owner of the key can make), the enrolment of an active
+            // server may be a stranger's and does not count.
+            static fn (PendingEnrolment $p): bool => $auth['pending']
+                || ($p->expiresAt >= $now && (null !== $p->verifyRequestedAt || true !== $server?->state->isActive())),
+        );
+        if (!$auth['pending'] && [] === $enrolments) {
             return new JsonResponse(['domain' => $domain, 'status' => 'verified', 'state' => $server?->state->value, 'key_id' => $auth['key_id']]);
         }
         $latest = null;
-        foreach ($this->em->getRepository(PendingEnrolment::class)->findBy(['domain' => $domain, 'keyId' => $auth['key_id']]) as $pending) {
+        foreach ($enrolments as $pending) {
             if (null === $latest || $pending->verifyRequestedAt > $latest->verifyRequestedAt) {
                 $latest = $pending;
             }

@@ -3,7 +3,7 @@
 {% block title %}Block list{% endblock %}
 {% block content %}
 <h1>Block list</h1>
-<p>A blocked domain blocks all its subdomains. Blocked domains cannot enrol; a listed server that becomes blocked is paused by the next check. Shared lists are imported with <code>bin/console app:blocklist:import</code>.</p>
+<p>A blocked domain blocks all its subdomains. Blocked domains cannot enrol; a listed server that becomes blocked is paused at once, and returns by itself after the block is removed (with the next hourly check). Shared lists are imported with <code>bin/console app:blocklist:import</code>.</p>
 <div class="grid2">
 <section class="card">
     <h2>Sources</h2>
