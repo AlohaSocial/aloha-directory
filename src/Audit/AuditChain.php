@@ -32,7 +32,7 @@ use Symfony\Component\Lock\LockFactory;
  *
  * The chain order is chain_seq, not id: an entry whose transaction committed late is appended at
  * the end, so the chain never has gaps. Once a day the head (seq and hash) is signed with the list
- * key and published (website, Git mirror, audit_head table). Changing, inserting or deleting any
+ * key and published (website, audit_head table). Changing, inserting or deleting any
  * sealed entry changes every later hash, and no longer matches the heads that were published.
  */
 final class AuditChain

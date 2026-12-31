@@ -34,12 +34,14 @@ final class ConfigLoader
         'min_server_version' => [['DIRECTORY_MIN_SERVER_VERSION'], 'string'],
         'output_dir' => [['DIRECTORY_OUTPUT_DIR'], 'string'],
         'atproto_appview_url' => [['ATPROTO_APPVIEW_URL'], 'string'],
-        'mirror_repo_dir' => [['MIRROR_REPO_DIR'], 'string'],
         'metrics_token' => [['METRICS_TOKEN'], 'string'],
         'trusted_proxies' => [['TRUSTED_PROXIES'], 'csv'],
         'thresholds' => [['DIRECTORY_THRESHOLDS'], 'json'],
         'loadtest_enabled' => [['DIRECTORY_LOADTEST_ENABLED'], 'bool'],
     ];
+
+    /** Settings that no longer do anything: still accepted, so that a config.php with one starts. */
+    private const RETIRED = ['mirror_repo_dir'];
 
     public static function load(string $projectDir): void
     {
@@ -75,6 +77,7 @@ final class ConfigLoader
      */
     public static function toEnvironment(array $config): array
     {
+        $config = array_diff_key($config, array_flip(self::RETIRED));
         $unknown = array_diff(array_keys($config), array_keys(self::MAP));
         if ([] !== $unknown) {
             throw new \RuntimeException('Unknown setting(s) in config.php: '.implode(', ', $unknown));

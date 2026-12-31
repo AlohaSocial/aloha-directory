@@ -14,7 +14,6 @@ use App\Audit\AuditChain;
 use App\Audit\AuditHeadConflict;
 use App\Fairness\FairnessCalculator;
 use App\Site\SiteBuilder;
-use App\Lists\MirrorPusher;
 use App\Enum\ListName;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\TableNotFoundException;
@@ -47,7 +46,6 @@ final class Maintenance
         private readonly DirectorySettings $settings,
         private readonly ClockInterface $clock,
         private readonly AuditChain $auditChain,
-        private readonly MirrorPusher $mirror,
         private readonly Notifier $notifier,
         private readonly LoggerInterface $logger,
         private readonly FairnessCalculator $fairness,
@@ -147,15 +145,11 @@ final class Maintenance
     private function publishAuditHead(): void
     {
         $this->auditChain->seal(true);
-        $head = null;
         try {
-            $head = $this->auditChain->publishHead();
+            $this->auditChain->publishHead();
         } catch (AuditHeadConflict $e) {
             $this->logger->critical('Today\'s audit head conflicts with the one already published.', ['exception' => $e]);
             $this->notifier->curators('The audit log does not match its published head', $e->getMessage()."\n\nThis is expected once if the operator restored the database from a backup today; the next head is published tomorrow. If nobody did, treat it as a security incident: the audit log was changed.");
-        }
-        if (null !== $head) {
-            $this->mirror->pushFile('transparency/audit/'.$head->day.'.json', $head->envelope, 'Audit chain head '.$head->day.' (entry '.$head->seq.')');
         }
     }
 

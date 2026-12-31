@@ -9,7 +9,6 @@ use App\Entity\Server;
 use App\Enum\ServerState;
 use App\Lists\KeySetService;
 use App\Lists\ListBuilder;
-use App\Lists\MirrorPusher;
 use App\Media\MediaFetcher;
 use App\Repository\ServerRepository;
 use App\Site\SiteBuilder;
@@ -20,7 +19,7 @@ use Symfony\Component\Lock\LockFactory;
 
 /**
  * The job that runs every minute (concept 13.2): time-based state rules, jobs for pending images,
- * list rebuilds, and — when a list changed — the static website and the Git mirror.
+ * list rebuilds, and — when a list changed — the static website.
  *
  * A server that cannot be processed is logged and skipped, so one server never keeps the lists
  * from being published for all the others.
@@ -33,7 +32,6 @@ final class Ticker
         private readonly MediaFetcher $media,
         private readonly ListBuilder $lists,
         private readonly SiteBuilder $site,
-        private readonly MirrorPusher $mirror,
         private readonly SystemStateStore $state,
         private readonly EntityManagerInterface $em,
         private readonly LockFactory $locks,
@@ -45,7 +43,7 @@ final class Ticker
     }
 
     /**
-     * @return array{evaluated: int, failed: int, media: int, builds: list<string>, site: bool, mirror: bool, skipped: bool}
+     * @return array{evaluated: int, failed: int, media: int, builds: list<string>, site: bool, skipped: bool}
      *                                                                       failed: servers that were skipped because of an error;
      *                                                                       skipped: another tick was running
      */
@@ -53,7 +51,7 @@ final class Ticker
     {
         $lock = $this->locks->createLock('aloha-directory-tick', 300);
         if (!$lock->acquire()) {
-            return ['evaluated' => 0, 'failed' => 0, 'media' => 0, 'builds' => [], 'site' => false, 'mirror' => true, 'skipped' => true];
+            return ['evaluated' => 0, 'failed' => 0, 'media' => 0, 'builds' => [], 'site' => false, 'skipped' => true];
         }
         try {
             // By id: after a failure the entity manager is a new one, and entities of the old one are stale.
@@ -96,8 +94,6 @@ final class Ticker
                     $this->site->build();
                     $site = true;
                 }
-                $lock->refresh();
-                $mirror = $this->mirror->push($builds);
             } catch (\Throwable $e) {
                 // Publishing failed: app:tick reports it, LAST_TICK stays old so app:monitor does too.
                 // What happened so far still gets into the audit chain.
@@ -116,7 +112,6 @@ final class Ticker
                 'media' => $media,
                 'builds' => array_map(static fn ($b): string => $b->list.'#'.$b->serial, $builds),
                 'site' => $site,
-                'mirror' => $mirror,
                 'skipped' => false,
             ];
         } finally {

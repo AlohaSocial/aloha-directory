@@ -22,6 +22,5 @@ return [
     'thresholds' => [],
     'mailer_dsn' => 'null://null',
     'mail_from' => 'Aloha Directory <directory@test-aloha.social>',
-    'mirror_repo_dir' => null,
     'metrics_token' => 'test-metrics-token',
 ];

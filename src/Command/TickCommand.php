@@ -10,7 +10,7 @@ use Symfony\Component\Console\Attribute\Option;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand('app:tick', 'Every minute: automatic states, media, list rebuilds, website and mirror (cron: * * * * *)')]
+#[AsCommand('app:tick', 'Every minute: automatic states, media, list rebuilds and website (cron: * * * * *)')]
 final class TickCommand
 {
     public function __construct(private readonly Ticker $ticker)
@@ -24,7 +24,7 @@ final class TickCommand
     ): int {
         $result = $this->ticker->tick($force, $site);
         if ($result['skipped']) {
-            // The previous tick is still running (e.g. a slow mirror push); it does this run's work.
+            // The previous tick is still running (e.g. a slow website build); it does this run's work.
             if ($io->isVerbose()) {
                 $io->writeln('Another tick is still running; skipped.');
             }
@@ -40,6 +40,6 @@ final class TickCommand
             $io->writeln(\sprintf('%d server(s) could not be evaluated and were skipped; see the log.', $result['failed']));
         }
 
-        return $result['mirror'] && 0 === $result['failed'] ? Command::SUCCESS : Command::FAILURE;
+        return 0 === $result['failed'] ? Command::SUCCESS : Command::FAILURE;
     }
 }

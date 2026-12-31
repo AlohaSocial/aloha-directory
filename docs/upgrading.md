@@ -6,7 +6,7 @@ How to move a running directory to a new version. An upgrade takes a few minutes
 
 1. **Read the release notes** of every version between yours and the new one (on GitHub, under *Releases*). They say when an upgrade needs more than the steps below, for example a new setting, a new PHP or MariaDB version, or a long migration.
 2. **Check the requirements**: PHP version and extensions, MariaDB version (see [installation.md](installation.md#what-you-need)).
-3. **Compare the configuration.** `config.php` rejects unknown keys, so a setting that was removed must be removed from your file too, or the application does not start. New settings have defaults; add them only if you want a different value. To see what changed:
+3. **Compare the configuration.** `config.php` rejects unknown keys, so a setting that was removed must be removed from your file too, or the application does not start. The one exception is `mirror_repo_dir`: the lists are no longer pushed to a Git repository, and the setting is ignored; you can delete it. New settings have defaults; add them only if you want a different value. To see what changed:
 
    ```sh
    git fetch --tags

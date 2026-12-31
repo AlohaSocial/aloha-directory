@@ -20,7 +20,7 @@ For scale: 5,000 servers sending one heartbeat per hour is 1.4 requests per seco
 ## Preparing staging
 
 1. Use a copy of the production setup: same hardware, PHP-FPM settings, MariaDB and nginx.
-2. Set `'loadtest_enabled' => true` in staging's `config.php` (it is off by default), and make sure `mirror_repo_dir` is **not** set. The seed command refuses to run otherwise, so fake servers can never reach the public Git mirror. Give staging its own list and root keys, so its lists can never pass for production's.
+2. Set `'loadtest_enabled' => true` in staging's `config.php` (it is off by default); the seed command refuses to run otherwise. Give staging its own list and root keys, so its lists can never pass for production's.
 3. Stop the hourly `app:check` cron job for the duration of the test. The fake domains do not resolve, so the checks would pause them after two runs.
 4. Seed the fake servers. Choose a secret seed, passed as an environment variable so it stays out of the shell history; k6 derives the same key pairs from it. Seeding and purging are recorded in the audit log.
 

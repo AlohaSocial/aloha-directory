@@ -300,7 +300,7 @@ The JSON is canonicalised (RFC 8785) before signing, so any implementation can v
 
 - **Mobile and desktop apps** fetch the server list on first launch and when onboarding opens, using `If-None-Match`. Each app release also bundles a copy, so onboarding works even when directory.aloha.social cannot be reached on the first run.
 - **Server app.** A daily background job fetches the search list and stores it in app config. A server under heavy use can check more often, but never more than every 15 minutes.
-- **Mirrors.** The lists are also published to a GitHub repository (`alohasocial/directory-lists`). Anyone can mirror them, and admins can point their server at a mirror with a config value.
+- **Mirrors.** Anyone can mirror the lists, and admins can point their server at a mirror with a config value. The directory runs no mirror itself: a public GitHub repository for the lists was planned and has been dropped.
 - **No tracking.** The list endpoints log only aggregate counts. They set no cookies and keep no IP addresses beyond what is needed to block abuse (24 hours).
 
 ## 9. Onboarding in the mobile and desktop apps
@@ -504,7 +504,7 @@ directory.aloha.social is one PHP application with a MariaDB database. It takes 
 | Curator console         | A handful of users                                                        | Server-rendered pages (Twig) in the same application; password plus TOTP         |
 | Checker                 | Fetches nodeinfo, TLS, instance and well-known for each server every hour | Symfony console command, run by cron                                             |
 | List builder and signer | Within a minute of a change; every list re-signed daily                   | Symfony console command, run by cron every minute; signs with the list key (8.3) |
-| Static publication      | All app installs; heavy spikes on app launches or press coverage          | Files served by the web server, a CDN in front, the GitHub mirror                |
+| Static publication      | All app installs; heavy spikes on app launches or press coverage          | Files served by the web server, a CDN in front                                   |
 | Public website          | Visitors browsing servers and policies                                    | Static HTML written by the list builder; one dynamic page, the complaint form    |
 
 The application has three entry points in one codebase: the API for Aloha servers (enrolment, profile, heartbeat, status and withdrawal; Appendix A.1), the curator console, and console commands run by cron (checks, list building, the daily re-sign, and cleanup of old heartbeats and logs). Symfony is widely known, so a foundation team or outside contributors can take the code over without learning a niche framework.
@@ -519,7 +519,7 @@ The lists are rebuilt only when something in them changes:
 
 1. Every write that affects a list marks that list as changed: a curator decision, an accepted profile change, and a heartbeat that moves a server to another state or another capacity bucket (13.3).
 2. A console command runs every minute from cron. It rebuilds each list marked as changed, signs it, writes it to a temporary file and renames it into place, so a client never reads half a file. Several changes within the same minute produce one rebuild.
-3. Each build is kept with its serial in a `list_builds` table and pushed to the GitHub mirror. The history feeds the transparency page (12.5) and lets curators compare two versions.
+3. Each build is kept with its serial in a `list_builds` table. The history feeds the transparency page (12.5) and lets curators compare two versions.
 4. Once a day every list is signed again even if nothing changed, because a list expires 30 days after it was issued (8.2).
 
 A pause or a delisting is therefore out of the published list within about a minute.
@@ -574,7 +574,7 @@ The directory publishes a `min_server_version`. Servers below it are paused afte
 | Failure                                     | What users notice                                                                                 | Recovery                                                                                                                  |
 |---------------------------------------------|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | directory.aloha.social API down             | Nothing; heartbeats are queued by servers and resent                                              | Restart; heartbeats catch up                                                                                              |
-| CDN down                                    | Apps use cached or bundled list; servers use stored lists                                         | Mirror or second CDN                                                                                                      |
+| CDN down                                    | Apps use cached or bundled list; servers use stored lists                                         | Second CDN                                                                                                                |
 | List builder stops                          | Lists keep their last state and capacity buckets go stale; the live check before signup covers it | Alarm when a change waits longer than 10 minutes, or no list was signed for 26 hours; lists valid 30 days                 |
 | Signing key revoked                         | Brief delay while clients fetch the new key set                                                   | Key set signed by the root key                                                                                            |
 | A listed server goes down                   | It disappears from signup within 3 hours                                                          | Automatic return when heartbeats resume                                                                                   |

@@ -97,7 +97,7 @@ final class ListController extends AbstractConsoleController
         $state->releasedHash = $state->heldHash;
         $audit->curator($this->curator(), 'list.released', null, ['list' => $list, 'reason' => $reason] + ($state->heldSummary ?? []));
         $em->flush();
-        // The minute job builds, signs and mirrors the lists; that can take longer than a web request may.
+        // The minute job builds and signs the lists; that can take longer than a web request may.
         $this->addFlash('success', 'Released; it is published within a minute.');
 
         return $this->redirectToRoute('console_lists');

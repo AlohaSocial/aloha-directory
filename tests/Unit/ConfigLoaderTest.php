@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 
 final class ConfigLoaderTest extends TestCase
 {
-    private const TOUCHED = ['ALOHA_DIRECTORY_CONFIG', 'MIRROR_REPO_DIR', 'METRICS_TOKEN', 'APP_SECRET', 'SYMFONY_DOTENV_VARS'];
+    private const TOUCHED = ['ALOHA_DIRECTORY_CONFIG', 'DIRECTORY_MAIL_FROM', 'METRICS_TOKEN', 'APP_SECRET', 'SYMFONY_DOTENV_VARS'];
 
     private string $dir;
     /** @var array<string, array{server: mixed, env: mixed, getenv: string|false, inServer: bool, inEnv: bool}> */
@@ -126,6 +126,13 @@ final class ConfigLoaderTest extends TestCase
         }
     }
 
+    public function testARetiredSettingIsIgnoredWhateverItsValue(): void
+    {
+        foreach ([null, '/srv/mirror'] as $value) {
+            self::assertSame(['APP_DEBUG' => '0'], ConfigLoader::toEnvironment(['mirror_repo_dir' => $value, 'debug' => false]));
+        }
+    }
+
     public function testPublicUrlFeedsBothVariables(): void
     {
         $env = ConfigLoader::toEnvironment(['public_url' => 'https://d.example.org']);
@@ -136,17 +143,17 @@ final class ConfigLoaderTest extends TestCase
 
     public function testLoadSetsUnsetVariablesAndKeepsRealEnvironment(): void
     {
-        unset($_SERVER['MIRROR_REPO_DIR'], $_ENV['MIRROR_REPO_DIR'], $_SERVER['METRICS_TOKEN'], $_ENV['METRICS_TOKEN']);
-        putenv('MIRROR_REPO_DIR');
+        unset($_SERVER['DIRECTORY_MAIL_FROM'], $_ENV['DIRECTORY_MAIL_FROM'], $_SERVER['METRICS_TOKEN'], $_ENV['METRICS_TOKEN']);
+        putenv('DIRECTORY_MAIL_FROM');
         putenv('METRICS_TOKEN=from-real-env');
         $_SERVER['APP_SECRET'] = 'from-server';
 
-        $_SERVER['ALOHA_DIRECTORY_CONFIG'] = $this->config("['mirror_repo_dir' => '/srv/mirror', 'metrics_token' => 'from-file', 'app_secret' => 'from-file']");
+        $_SERVER['ALOHA_DIRECTORY_CONFIG'] = $this->config("['mail_from' => 'from-file@example.org', 'metrics_token' => 'from-file', 'app_secret' => 'from-file']");
         date_default_timezone_set('Europe/Berlin');
         ConfigLoader::load('/nonexistent');
 
-        self::assertSame('/srv/mirror', $_SERVER['MIRROR_REPO_DIR']);
-        self::assertSame('/srv/mirror', $_ENV['MIRROR_REPO_DIR']);
+        self::assertSame('from-file@example.org', $_SERVER['DIRECTORY_MAIL_FROM']);
+        self::assertSame('from-file@example.org', $_ENV['DIRECTORY_MAIL_FROM']);
         self::assertArrayNotHasKey('METRICS_TOKEN', $_SERVER, 'a real environment variable (getenv) wins');
         self::assertSame('from-server', $_SERVER['APP_SECRET'], 'a server variable wins');
         self::assertSame('UTC', date_default_timezone_get(), 'all timestamps are UTC');
@@ -155,13 +162,13 @@ final class ConfigLoaderTest extends TestCase
 
     public function testLoadFallsBackToTheProjectConfig(): void
     {
-        unset($_SERVER['ALOHA_DIRECTORY_CONFIG'], $_ENV['ALOHA_DIRECTORY_CONFIG'], $_SERVER['MIRROR_REPO_DIR'], $_ENV['MIRROR_REPO_DIR']);
+        unset($_SERVER['ALOHA_DIRECTORY_CONFIG'], $_ENV['ALOHA_DIRECTORY_CONFIG'], $_SERVER['DIRECTORY_MAIL_FROM'], $_ENV['DIRECTORY_MAIL_FROM']);
         putenv('ALOHA_DIRECTORY_CONFIG');
-        putenv('MIRROR_REPO_DIR');
-        file_put_contents($this->dir.'/config.php', "<?php return ['mirror_repo_dir' => '/from/project'];");
+        putenv('DIRECTORY_MAIL_FROM');
+        file_put_contents($this->dir.'/config.php', "<?php return ['mail_from' => 'project@example.org'];");
 
         ConfigLoader::load($this->dir);
-        self::assertSame('/from/project', $_SERVER['MIRROR_REPO_DIR']);
+        self::assertSame('project@example.org', $_SERVER['DIRECTORY_MAIL_FROM']);
     }
 
     public function testLoadFailsWithoutAConfigFile(): void

@@ -15,7 +15,7 @@ What runs, how to start and stop it, and the commands for everyday work. Key han
 
 | Schedule | Job | What it does |
 |---|---|---|
-| every minute | `app:tick` | Automatic pauses and resumes, jobs for logos and banners, list rebuild and daily re-sign, website, Git mirror, sealing the audit chain |
+| every minute | `app:tick` | Automatic pauses and resumes, jobs for logos and banners, list rebuild and daily re-sign, website, sealing the audit chain |
 | hourly at :07 | `app:check` | Queues one automatic check per enrolled server for the workers |
 | daily at 03:30 | `app:maintenance` | Retention, fairness factors, the daily audit chain head and its verification, website refresh |
 | quarterly | `app:transparency:report` | The quarterly transparency report |

@@ -84,7 +84,7 @@ The apps and the server app must ship a new pinned root key. This is why the roo
 
   Wire it into your alerting.
 - **`GET /healthz`** is for the load balancer.
-- **Serial jumps**: alert on a serial that does not come from your own builds. The Git mirror holds the full history, the `list_build` table every build of the last 14 days and the last one of each day before.
+- **Serial jumps**: alert on a serial that does not come from your own builds. The `list_build` table holds every build of the last 14 days and the last one of each day before.
 
 ## Curators
 
@@ -95,7 +95,7 @@ After that, admins invite curators in the console (*Curators*), and can revoke a
 
 ## Audit chain
 
-`app:maintenance` publishes the signed head of the audit hash chain every day (`/transparency/audit/<day>.json`, also in the Git mirror) and verifies the whole chain against all published heads. `bin/console app:audit:verify` does the same on demand. If it fails, treat it as a security incident: the audit log was changed after the fact. Compare the database with a backup and with the published heads to find out which entries were touched.
+`app:maintenance` publishes the signed head of the audit hash chain every day (`/transparency/audit/<day>.json`) and verifies the whole chain against all published heads. `bin/console app:audit:verify` does the same on demand. If it fails, treat it as a security incident: the audit log was changed after the fact. Compare the database with a backup and with the published heads to find out which entries were touched.
 
 ## List change guard
 

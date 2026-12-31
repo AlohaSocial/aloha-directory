@@ -9,8 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 /**
  * A published head of the audit hash chain (one per day). The signed envelope is also on the
- * public website and in the Git mirror, so the history it commits to can be checked by anyone
- * who kept a copy.
+ * public website, so the history it commits to can be checked by anyone who kept a copy.
  */
 #[ORM\Entity(readOnly: true)]
 #[ORM\Table(name: 'audit_head')]
