@@ -67,6 +67,14 @@
                         {% endfor %}
                     </select>
                 </div>
+                <div class="field">
+                    <label for="filter-bluesky">Bluesky</label>
+                    <select id="filter-bluesky" name="bluesky" data-filter="bluesky">
+                        <option value="">With or without Bluesky</option>
+                        <option value="yes">Works with Bluesky</option>
+                        <option value="no">Without Bluesky</option>
+                    </select>
+                </div>
                 <div class="field field-action">
                     <button type="button" class="button button-quiet" id="filter-reset">Reset filters</button>
                 </div>
@@ -83,11 +91,13 @@
                 {% set mode = signup.mode|default('approval') %}
                 {% set moderation = entry.moderation|default({}) %}
                 {% set operator = entry.operator|default({}) %}
+                {% set bluesky = entry.atproto.enabled|default(false) %}
                 <li class="server-card"
                     data-languages="{{ entry.languages|default([])|join(' ') }}"
                     data-country="{{ entry.region.hosting|default('') }}"
                     data-topic="{{ entry.topic|default('general') }}"
-                    data-mode="{{ mode }}">
+                    data-mode="{{ mode }}"
+                    data-bluesky="{{ bluesky ? 'yes' : 'no' }}">
                     <article aria-labelledby="server-{{ loop.index }}">
                         <div class="card-head">
                             {% if entry.logo is defined and entry.logo is not null and entry.logo starts with 'sha256:' %}
@@ -104,10 +114,10 @@
                         </div>
 
                         {% set is_featured = entry.state|default('') == 'featured' %}
-                        {% if is_featured or entry.atproto is defined %}
+                        {% if is_featured or bluesky %}
                             <ul class="badges" aria-label="Badges">
                                 {% if is_featured %}<li class="badge badge-featured">Featured</li>{% endif %}
-                                {% if entry.atproto is defined %}<li class="badge badge-bluesky">Also on Bluesky</li>{% endif %}
+                                {% if bluesky %}<li class="badge badge-bluesky">Works with Bluesky</li>{% endif %}
                             </ul>
                         {% endif %}
 
@@ -145,6 +155,10 @@
                                     {% set mod_parts = mod_parts|merge(['replies within ' ~ moderation.response_hours ~ ' h']) %}
                                 {% endif %}
                                 <dd>{{ mod_parts is empty ? 'Not stated' : mod_parts|join(', ') }}</dd>
+                            </div>
+                            <div>
+                                <dt>Bluesky</dt>
+                                <dd>{{ bluesky ? 'Supported' : 'Not supported' }}</dd>
                             </div>
                             <div>
                                 <dt>Signup</dt>

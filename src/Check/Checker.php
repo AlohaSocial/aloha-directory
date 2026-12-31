@@ -29,6 +29,8 @@ final class Checker
 {
     private const ABUSE_TEST_MAIL_INTERVAL = '24 hours';
     private const PAGE_MAX_BYTES = 3_000_000;
+    /** What the Aloha app answers at /.well-known/atproto-did for a handle it never issued. */
+    private const NO_SUCH_HANDLE = 'No such handle';
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -328,7 +330,11 @@ final class Checker
             } catch (FetchException $e) {
                 return [false, \sprintf('The example handle %s does not resolve: %s', $handle, $e->getMessage())];
             }
-            if (200 !== $result->status || !str_starts_with(trim($result->body), 'did:')) {
+            $body = trim($result->body);
+            // An example handle need not belong to anybody: "No such handle" is the Aloha app's own
+            // answer, so the wildcard DNS record, the certificate and the web server rule work.
+            $served = (200 === $result->status && str_starts_with($body, 'did:')) || (404 === $result->status && self::NO_SUCH_HANDLE === $body);
+            if (!$served) {
                 return [false, \sprintf('The example handle %s does not resolve to a DID.', $handle)];
             }
         }

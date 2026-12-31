@@ -267,6 +267,21 @@ final class CheckerTest extends FunctionalTestCase
         unset($fake);
     }
 
+    public function testTheExampleHandleNeedNotBelongToAnybody(): void
+    {
+        $this->ready(atproto: ['enabled' => true, 'handle_example' => 'alice.social.example.org']);
+        $this->overrides['https://social.example.org/.well-known/did.json'] = static fn (): MockResponse => new MockResponse('{"id":"did:web:social.example.org"}');
+        $this->overrides['https://alice.social.example.org/.well-known/atproto-did'] = static fn (): MockResponse => new MockResponse('No such handle', ['http_code' => 404]);
+        self::assertTrue($this->check()[Checks::ATPROTO]->passed, 'the Aloha app answered for the handle');
+        self::assertTrue($this->server(self::DOMAIN)->atprotoVerified);
+
+        foreach (['<html>404 Not Found</html>' => 404, 'Bluesky is not enabled on this server' => 404, 'No such handle' => 200] as $body => $status) {
+            $this->overrides['https://alice.social.example.org/.well-known/atproto-did'] = static fn (): MockResponse => new MockResponse($body, ['http_code' => $status]);
+            $this->clock->sleep(60);
+            self::assertFalse($this->check()[Checks::ATPROTO]->passed, $body);
+        }
+    }
+
     public function testAtprotoHandleOnAnotherDomainIsNotFetched(): void
     {
         $this->ready(atproto: ['enabled' => true, 'handle_example' => 'alice.evil.example.net']);

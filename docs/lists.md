@@ -83,7 +83,7 @@ node tools/verify-list.mjs --root aloha-root-2026=<base64url root key> --keys ke
 - **`capacity`** is `plenty` (100 or more free accounts), `some` (20–99), `few` (1–19) or `full`.
 - **`approval_wait`** is `none`, `short` or `long`.
 - **Optional fields are omitted** rather than set to `null`. Ignore fields you do not know.
-- **`atproto`** is present only while the automatic checks confirm Bluesky handles work.
+- **`atproto.enabled`** says whether the server supports Bluesky, in every entry: `true` only while the automatic checks confirm that its Bluesky handles work, with `handle_example` and `move_away` beside it. Treat a missing `atproto` as not supported.
 - **Logos and banners**: `logo` and `banner` are `sha256:<hex>`. Fetch `media_base_url + hex + ".webp"` and check that the SHA-256 of the bytes matches before showing the image.
 - **Numbers in canonical JSON**: `weight` is a number from 0.5 to 2, `balance` from 0.25 to 1. RFC 8785 writes `1.0` as `1`.
 - **`weight`** is set by the curators (for example, to support a new server in an underserved language).
