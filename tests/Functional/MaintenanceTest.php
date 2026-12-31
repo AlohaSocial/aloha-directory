@@ -135,6 +135,13 @@ final class MaintenanceTest extends ConsoleCommandTestCase
         self::assertStringContainsString('last list key expires in 20 days.', $this->alarms());
     }
 
+    public function testAKeySetWithoutAnActiveListKeyRaisesTheAlarm(): void
+    {
+        $json = KeySetService::sign([['kid' => 'old', 'public_key' => TestKeys::encode(TestKeys::list()[1]), 'status' => 'revoked']], 1, TestKeys::ROOT_KID, TestKeys::root()[0], $this->clock->now(), 365);
+        static::getContainer()->get(KeySetService::class)->install($json);
+        self::assertStringContainsString('every list key is revoked', $this->alarms());
+    }
+
     public function testAServerCanOnlyChangeItsProfileSoOftenADay(): void
     {
         $fake = $this->enrolServer('a.example.org'); // sends the first profile

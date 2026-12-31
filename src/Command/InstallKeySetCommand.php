@@ -29,7 +29,10 @@ final class InstallKeySetCommand
             return Command::FAILURE;
         }
         $result = $this->keys->install($json);
-        $io->success(\sprintf('keys.json serial %d is published; active list keys: %s.', $result['serial'], implode(', ', array_keys($result['listKeys']))));
+        $io->success(\sprintf('keys.json serial %d is published; active list keys: %s.', $result['serial'], implode(', ', array_keys($result['listKeys'])) ?: 'none'));
+        if ([] === $result['listKeys']) {
+            $io->warning('No list key is active: clients drop the lists, and no list is published until a key set with a new key is installed.');
+        }
 
         foreach ($this->signer->publicKeys() as $kid => $public) {
             if (($result['listKeys'][$kid] ?? null) !== $public) {

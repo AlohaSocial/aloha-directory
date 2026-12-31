@@ -46,7 +46,7 @@ A key set is valid for a year (`--validity-days` of `app:keys:sign-keyset`). Cli
 
 ### A compromised list key
 
-1. Sign and install a key set that marks it `revoked`, and remove it from `config.php`.
+1. Sign and install a key set that marks it `revoked`, and remove it from `config.php`. If it was the only list key, generate a new one and add it to the same key set as `active`. If the new one is not ready yet, revoke first and add it with the next serial: clients then drop the lists, and none is published until it is installed.
 2. Run `bin/console app:tick --force` to re-sign the lists with the remaining key.
 3. Clients fetch `keys.json` again when a list fails its signature or serial check. They drop any list signed only by the revoked key, reset its serial floor and accept the re-signed list, even if a list forged with the stolen key carried a higher serial (`docs/lists.md`, verification step 5).
 
