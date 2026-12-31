@@ -115,14 +115,15 @@ final class ServerListEntryFactory
             'reviewed_at' => $server->reviewedAt?->format('Y-m-d'),
         ];
 
-        // Bluesky support is published only when the automatic checks confirmed it (concept 15.1).
-        if (true === ($p['atproto']['enabled'] ?? false) && true === $server->atprotoVerified) {
-            $entry['atproto'] = self::withoutNulls([
+        // Every entry says whether the server supports Bluesky; "enabled" is true only when the
+        // automatic checks confirmed it (concept 15.1).
+        $entry['atproto'] = true === ($p['atproto']['enabled'] ?? false) && true === $server->atprotoVerified
+            ? self::withoutNulls([
                 'enabled' => true,
                 'handle_example' => $p['atproto']['handle_example'] ?? null,
                 'move_away' => $p['atproto']['move_away'] ?? false,
-            ]);
-        }
+            ])
+            : ['enabled' => false];
 
         return self::withoutNulls($entry);
     }

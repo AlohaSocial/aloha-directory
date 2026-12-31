@@ -30,6 +30,24 @@ final class PublicSiteTest extends FunctionalTestCase
         self::assertSame(['sv', 'de'], $this->publishedList('servers')['entries'][0]['languages'], 'the signed list keeps the codes');
     }
 
+    public function testEveryServerSaysWhetherItSupportsBluesky(): void
+    {
+        $this->publish(['a.example.org' => ['Alpha', ['de'], 'DE'], 'b.example.org' => ['Beta', ['de'], 'DE']]);
+        $server = $this->server('a.example.org');
+        $server->profile = ['atproto' => ['enabled' => true, 'handle_example' => 'alice.a.example.org']] + (array) $server->profile;
+        $server->atprotoVerified = true;
+        $this->em->flush();
+        $this->clock->sleep(60);
+        $this->tick(true);
+
+        $index = $this->sitePage('index.html');
+        self::assertSame(['yes', 'no'], $index->filter('.server-card')->each(static fn (Crawler $c): string => (string) $c->attr('data-bluesky')));
+        self::assertSame(['', 'yes', 'no'], $index->filter('#filter-bluesky option')->each(static fn (Crawler $o): string => (string) $o->attr('value')));
+        self::assertCount(1, $index->filter('.badge-bluesky'));
+        self::assertStringContainsString('alice.a.example.org', $this->sitePage('servers/a.example.org/index.html')->filter('[aria-labelledby="h-bluesky"]')->text());
+        self::assertStringContainsString('Not supported', $this->sitePage('servers/b.example.org/index.html')->filter('[aria-labelledby="h-bluesky"]')->text());
+    }
+
     public function testTheReportLinkNamesTheServer(): void
     {
         $this->publish(['a.example.org' => ['Alpha', ['de'], 'DE']]);

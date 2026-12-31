@@ -38,6 +38,7 @@
     {% set operator = server.operator|default({}) %}
     {% set moderation = server.moderation|default({}) %}
     {% set account = server.account|default({}) %}
+    {% set bluesky = server.atproto.enabled|default(false) %}
 
     <p class="breadcrumb"><a href="/">&larr; All servers</a></p>
 
@@ -56,10 +57,10 @@
                 <h1 id="server-title">{{ name }}</h1>
                 <p class="domain">{{ server.domain }}</p>
                 {% set is_featured = server.state|default('') == 'featured' %}
-                {% if is_featured or server.atproto is defined %}
+                {% if is_featured or bluesky %}
                     <ul class="badges" aria-label="Badges">
                         {% if is_featured %}<li class="badge badge-featured">Featured</li>{% endif %}
-                        {% if server.atproto is defined %}<li class="badge badge-bluesky">Also on Bluesky</li>{% endif %}
+                        {% if bluesky %}<li class="badge badge-bluesky">Works with Bluesky</li>{% endif %}
                     </ul>
                 {% endif %}
             </div>
@@ -80,6 +81,10 @@
                     <dd>{{ wait_labels[signup.approval_wait]|default(signup.approval_wait) }}</dd>
                 </div>
             {% endif %}
+            <div>
+                <dt>Bluesky</dt>
+                <dd>{{ bluesky ? 'Supported' : 'Not supported' }}</dd>
+            </div>
             <div>
                 <dt>Languages</dt>
                 <dd>{{ server.languages|default([]) is empty ? 'Not stated' : server.languages|map(l => l|language_name)|join(', ') }}</dd>
@@ -224,18 +229,20 @@
                     </dl>
                 </section>
 
-                {% if server.atproto is defined %}
-                    <section class="panel" aria-labelledby="h-bluesky">
-                        <h2 id="h-bluesky">Bluesky</h2>
-                        <p>Accounts on this server also get a Bluesky identity, so people on Bluesky can follow you.</p>
+                <section class="panel" aria-labelledby="h-bluesky">
+                    <h2 id="h-bluesky">Bluesky</h2>
+                    {% if bluesky %}
+                        <p>Supported. Accounts on this server also get a Bluesky identity, so people on Bluesky can follow you.</p>
                         <dl class="facts">
                             {% if server.atproto.handle_example is defined %}
                                 <div><dt>Example handle</dt><dd><code>{{ server.atproto.handle_example }}</code></dd></div>
                             {% endif %}
                             <div><dt>Move your Bluesky identity away</dt><dd>{{ server.atproto.move_away|default(false) ? 'Supported' : 'Not supported' }}</dd></div>
                         </dl>
-                    </section>
-                {% endif %}
+                    {% else %}
+                        <p>Not supported. People on Bluesky cannot follow accounts on this server directly.</p>
+                    {% endif %}
+                </section>
 
                 <section class="panel" aria-labelledby="h-listing">
                     <h2 id="h-listing">In the directory</h2>

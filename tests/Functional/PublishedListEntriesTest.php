@@ -55,19 +55,23 @@ final class PublishedListEntriesTest extends FunctionalTestCase
         self::assertSame(['social.example.org'], array_column($this->publishedList('servers')['entries'], 'domain'));
     }
 
-    public function testBlueskySupportIsPublishedOnlyWhenEnabledAndConfirmedByTheChecks(): void
+    public function testEveryEntrySaysWhetherBlueskyIsSupportedAsConfirmedByTheChecks(): void
     {
         $this->installKeySet();
         $fake = $this->enrolServer('social.example.org');
         $this->listServer($fake);
 
-        // Enabled in the profile, not confirmed by the checks yet: nothing is published.
+        // No Bluesky in the profile.
+        $this->tick();
+        self::assertSame(['enabled' => false], $this->entry()['atproto']);
+
+        // Enabled in the profile, not confirmed by the checks yet.
         $this->profileWithAtproto($fake, ['enabled' => true, 'handle_example' => 'alice.social.example.org', 'move_away' => true]);
         $this->tick();
-        self::assertArrayNotHasKey('atproto', $this->entry());
+        self::assertSame(['enabled' => false], $this->entry()['atproto']);
         $this->confirmAtproto(false);
         $this->tick(true);
-        self::assertArrayNotHasKey('atproto', $this->entry(), 'a failed check publishes nothing');
+        self::assertSame(['enabled' => false], $this->entry()['atproto'], 'a failed check does not count as support');
 
         // Confirmed: published with the example handle and the move-away promise.
         $this->confirmAtproto(true);
@@ -80,11 +84,11 @@ final class PublishedListEntriesTest extends FunctionalTestCase
         $this->tick();
         self::assertSame(['enabled' => true, 'move_away' => false], $this->entry()['atproto']);
 
-        // Switched off in the profile: gone, even while the last check result still says it worked.
+        // Switched off in the profile: not supported, even while the last check result still says it worked.
         $this->profileWithAtproto($fake, ['enabled' => false, 'handle_example' => 'alice.social.example.org']);
         $this->confirmAtproto(true);
         $this->tick();
-        self::assertArrayNotHasKey('atproto', $this->entry());
+        self::assertSame(['enabled' => false], $this->entry()['atproto']);
     }
 
     /**
