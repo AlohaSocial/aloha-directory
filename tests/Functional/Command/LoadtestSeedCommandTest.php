@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Command;
 
 use App\Command\LoadtestSeedCommand;
-use App\Lists\MirrorPusher;
 use App\Service\AuditLogger;
 use App\Service\DirectorySettings;
-use App\Service\SystemStateStore;
 use App\Tests\Support\ConsoleCommandTestCase;
 use Doctrine\DBAL\Connection;
-use Psr\Log\NullLogger;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
@@ -37,28 +34,11 @@ final class LoadtestSeedCommandTest extends ConsoleCommandTestCase
 
     public function testSeedingIsRefusedWhenLoadTestingIsDisabled(): void
     {
-        $tester = new CommandTester($this->command(enabled: false, mirrorDir: null));
+        $tester = new CommandTester($this->command(enabled: false));
 
         self::assertSame(2, $tester->execute(['--servers' => 3, '--not-production' => true]));
         self::assertStringContainsString("Load testing is disabled. Set 'loadtest_enabled' => true in config.php, on a staging copy only.", self::flatten($tester->getDisplay()));
         self::assertSame(0, $this->fakeServers());
-    }
-
-    public function testSeedingIsRefusedWhileThePublicMirrorIsConfigured(): void
-    {
-        $tester = new CommandTester($this->command(enabled: true, mirrorDir: $this->scratchDir()));
-
-        self::assertSame(2, $tester->execute(['--servers' => 3, '--not-production' => true]));
-        self::assertStringContainsString('The public Git mirror is configured (mirror_repo_dir): fake servers would be published. Disable it on staging.', self::flatten($tester->getDisplay()));
-        self::assertSame(0, $this->fakeServers());
-    }
-
-    public function testPurgingIsRefusedWhileThePublicMirrorIsConfiguredToo(): void
-    {
-        $tester = new CommandTester($this->command(enabled: true, mirrorDir: $this->scratchDir()));
-
-        self::assertSame(2, $tester->execute(['--purge' => true, '--not-production' => true]));
-        self::assertSame([], $this->auditEntries('loadtest.purged'));
     }
 
     public function testASeedShorterThanSixteenCharactersIsRefused(): void
@@ -102,7 +82,7 @@ final class LoadtestSeedCommandTest extends ConsoleCommandTestCase
         self::assertSame(self::SUFFIX, $seeded[1]->details['suffix']);
     }
 
-    private function command(bool $enabled, ?string $mirrorDir): LoadtestSeedCommand
+    private function command(bool $enabled): LoadtestSeedCommand
     {
         $container = static::getContainer();
 
@@ -110,7 +90,6 @@ final class LoadtestSeedCommandTest extends ConsoleCommandTestCase
             $this->em,
             $container->get(Connection::class),
             $container->get(DirectorySettings::class),
-            new MirrorPusher($mirrorDir, $container->get(SystemStateStore::class), new NullLogger()),
             $this->clock,
             $container->get(AuditLogger::class),
             $enabled,

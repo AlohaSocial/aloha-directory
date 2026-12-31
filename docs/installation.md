@@ -61,7 +61,6 @@ Set at least:
 | `root_public_keys` | `['<root key id>' => '<root public key>']` |
 | `mailer_dsn`, `mail_from` | Your SMTP account and sender |
 | `metrics_token` | A random value, if you scrape `/metrics` |
-| `mirror_repo_dir` | A clone of the public list mirror with push access, or `null` |
 
 `config.php` contains secrets: keep it out of version control, owned by root and readable by the PHP user's group (`chmod 640`). An environment variable with the same meaning overrides a value in the file; its name is shown in brackets next to each key in `config.sample.php`.
 
@@ -288,6 +287,5 @@ Finally:
 - **Monitoring:** wire `bin/console app:monitor` (exit code 1 on an alarm) or `/metrics` into your alerting, see [operations.md](operations.md#monitoring-concept-138).
 - **Backups:** the database, `config.php` and the list key files, see [operations.md](operations.md#backups-and-restore).
 - **Block lists:** import the shared block lists you follow, see [operations.md](operations.md#block-lists).
-- **Mirror:** if `mirror_repo_dir` is set, check that the first list was pushed.
 
 Aloha servers can now enrol, following [server-integration.md](server-integration.md).

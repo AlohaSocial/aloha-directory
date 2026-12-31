@@ -70,14 +70,12 @@ final class MiscTest extends TestCase
             'list_signing_keys' => ['a' => '/k/a.key', 'b' => '/k/b.key'],
             'software_names' => ['aloha'],
             'thresholds' => ['stale_after_hours' => 4],
-            'mirror_repo_dir' => null,
         ]);
         self::assertSame('https://directory.aloha.social', $env['DIRECTORY_PUBLIC_URL']);
         self::assertSame('https://directory.aloha.social', $env['DEFAULT_URI']);
         self::assertSame('0', $env['APP_DEBUG']);
         self::assertSame('a=/k/a.key,b=/k/b.key', $env['LIST_SIGNING_KEYS']);
         self::assertSame('{"stale_after_hours":4}', $env['DIRECTORY_THRESHOLDS']);
-        self::assertSame('', $env['MIRROR_REPO_DIR']);
     }
 
     public function testConfigLoaderRejectsTypos(): void

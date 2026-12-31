@@ -8,7 +8,6 @@ use App\Crypto\Base64Url;
 use App\Crypto\Ed25519;
 use App\Entity\Server;
 use App\Enum\ServerState;
-use App\Lists\MirrorPusher;
 use App\Service\AuditLogger;
 use App\Service\DirectorySettings;
 use Doctrine\DBAL\Connection;
@@ -37,7 +36,6 @@ final class LoadtestSeedCommand
         private readonly EntityManagerInterface $em,
         private readonly Connection $db,
         private readonly DirectorySettings $settings,
-        private readonly MirrorPusher $mirror,
         private readonly ClockInterface $clock,
         private readonly AuditLogger $audit,
         #[Autowire('%env(bool:DIRECTORY_LOADTEST_ENABLED)%')]
@@ -58,11 +56,6 @@ final class LoadtestSeedCommand
         }
         if (!$notProduction) {
             $io->error('This adds fake servers to the lists. Run it only on a staging copy, with --not-production.');
-
-            return Command::INVALID;
-        }
-        if ($this->mirror->enabled()) {
-            $io->error('The public Git mirror is configured (mirror_repo_dir): fake servers would be published. Disable it on staging.');
 
             return Command::INVALID;
         }

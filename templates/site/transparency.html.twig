@@ -168,10 +168,9 @@
     <section aria-labelledby="history">
         <h2 id="history">List history</h2>
         <p>
-            Every signed list the directory publishes is recorded here. The same files are mirrored in the public GitHub
-            repository <a href="https://github.com/alohasocial/directory-lists">alohasocial/directory-lists</a>, so anyone
-            can see exactly what changed and when. Hashes are shortened here (hover over one to see it in full); compare
-            them with <code>sha256sum</code> of a downloaded file. To check the signatures, see <a href="/keys/">signing keys</a>.
+            The latest signed lists the directory published, each with its hash. Hashes are shortened here (hover over one
+            to see it in full); compare them with <code>sha256sum</code> of a downloaded file. To check the signatures, see
+            <a href="/keys/">signing keys</a>.
         </p>
         {% for key, title in list_titles %}
             <h3>{{ title }}</h3>
@@ -184,7 +183,7 @@
         <p>
             Every curator decision and every automatic change is written to an audit log. Each entry is chained to the
             previous one by a SHA-256 hash, and once a day the head of that chain is signed with the list key and published
-            here and in the Git mirror. If anyone changed, inserted or deleted an entry later, the chain would no longer match
+            here. If anyone changed, inserted or deleted an entry later, the chain would no longer match
             these published heads; the directory checks this every day.
         </p>
         {% if audit_heads is empty %}

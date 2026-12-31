@@ -9,7 +9,7 @@ For the Aloha mobile and desktop apps and the Aloha server app (concept section 
 | `https://directory.aloha.social/lists/v1/search.json` | list key(s) | Aloha server app |
 | `https://directory.aloha.social/media/<sha256>.webp` | covered by its hash in `servers.json` | apps |
 
-The files are static and cached by the CDN (`max-age=300`, ETag). Use `If-None-Match`. Mirrors such as the Git repository `alohasocial/directory-lists` carry the same files. **Trust the signature, not where the file came from.**
+The files are static and cached by the CDN (`max-age=300`, ETag). Use `If-None-Match`. **Trust the signature, not where the file came from.**
 
 ## Envelope
 

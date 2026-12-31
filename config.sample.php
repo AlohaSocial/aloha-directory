@@ -145,17 +145,13 @@ return [
         // 'session_absolute_hours' => 8,
     ],
 
-    // --- Mail and mirror ----------------------------------------------------------------------
+    // --- Mail ---------------------------------------------------------------------------------
 
     // Symfony Mailer DSN, e.g. smtp://user:pass@mail.example.org:587 ; "null://null" disables mail. [MAILER_DSN]
     'mailer_dsn' => 'null://null',
 
     // Sender of notifications to curators and server admins. [DIRECTORY_MAIL_FROM]
     'mail_from' => 'Aloha Directory <directory@aloha.social>',
-
-    // A clone of alohasocial/directory-lists with push access; every published list is committed
-    // and pushed (concept 8.4). null disables the mirror. [MIRROR_REPO_DIR]
-    'mirror_repo_dir' => null,
 
     // --- Monitoring -----------------------------------------------------------------------------
 

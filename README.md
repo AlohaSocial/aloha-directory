@@ -110,7 +110,7 @@ The compose file sets `DATABASE_URL`, `LOCK_DSN` and `DIRECTORY_OUTPUT_DIR` as e
 
 | Schedule | Command | Purpose |
 |---|---|---|
-| every minute | `bin/console app:tick` | Time-based state rules (stale, pause, resume), pending logos and banners, list rebuild and re-sign, website, Git mirror, sealing the audit chain |
+| every minute | `bin/console app:tick` | Time-based state rules (stale, pause, resume), pending logos and banners, list rebuild and re-sign, website, sealing the audit chain |
 | hourly | `bin/console app:check` | Queues the automatic checks of every enrolled server (`--sync` runs them in the cron process instead) |
 | daily | `bin/console app:maintenance` | Retention, fairness factors, the audit chain head and its verification, website refresh |
 | quarterly | `bin/console app:transparency:report` | Quarterly transparency report on the public website |
@@ -149,7 +149,7 @@ DATABASE_URL='mysql://user:pass@127.0.0.1:3306/directory_test?serverVersion=10.1
 php vendor/bin/phpstan analyse           # level 8
 ```
 
-The suite needs Node.js and git as well; without them, the tests of the JavaScript list verifier, the load test's request signing and the Git mirror are skipped (CI fails on skipped tests). The functional tests simulate Aloha servers (`tests/Support/FakeAlohaServer.php`) and passkeys (`tests/Support/SoftAuthenticator.php`). They cover the complete path from enrolment to a signed list that verifies against the root key, and they cross-check the JavaScript list verifier and the load test's request signing. [AGENTS.md](AGENTS.md) lists the conventions.
+The suite needs Node.js as well; without it, the tests of the JavaScript list verifier and the load test's request signing are skipped (CI fails on skipped tests). The functional tests simulate Aloha servers (`tests/Support/FakeAlohaServer.php`) and passkeys (`tests/Support/SoftAuthenticator.php`). They cover the complete path from enrolment to a signed list that verifies against the root key, and they cross-check the JavaScript list verifier and the load test's request signing. [AGENTS.md](AGENTS.md) lists the conventions.
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs PHPStan, the linters, the whole suite on SQLite and MariaDB, a check that the migrations match the entities, and the Docker build on every pull request, every push to `main`, and once a week.
 
