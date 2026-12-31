@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Crypto\ListVerifier;
+use App\Crypto\VerificationException;
 use App\Curation\CurationService;
 use App\Entity\AuditLogEntry;
 use App\Entity\ListState;
@@ -84,6 +86,38 @@ final class ListPublishingSafeguardsTest extends FunctionalTestCase
         $this->assertPublishingRefused();
     }
 
+    public function testTheOnlyListKeyCanBeRevokedAndReplaced(): void
+    {
+        $this->installKeySet();
+        $this->listServer($this->enrolServer('social.example.org'));
+        $this->tick();
+        $list = (string) file_get_contents(\dirname($this->keysFile()).'/servers.json');
+        $key = ['kid' => TestKeys::LIST_KID, 'public_key' => TestKeys::encode(TestKeys::list()[1])];
+
+        $this->installKeys(2, [$key + ['status' => 'revoked']]);
+
+        $published = (new ListVerifier([TestKeys::ROOT_KID => TestKeys::root()[1]]))->verifyKeySet((string) file_get_contents($this->keysFile()), 1, $this->clock->now());
+        self::assertSame([], $published['listKeys']);
+        try {
+            (new ListVerifier([]))->verifyList($list, $published['listKeys'], 'servers', null, $this->clock->now());
+            self::fail('A list signed by the revoked key verified.');
+        } catch (VerificationException $e) {
+            self::assertStringContainsString('No valid signature', $e->getMessage());
+        }
+        try {
+            $this->tick(true);
+            self::fail('A list was published without an active list key.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('has no active list key', $e->getMessage());
+        }
+        self::assertSame($list, file_get_contents(\dirname($this->keysFile()).'/servers.json'));
+
+        // The test signer has this one key, so it stands in for the new one.
+        $this->installKeys(3, [$key + ['status' => 'active']]);
+        $this->tick(true);
+        self::assertSame(['social.example.org'], array_column($this->publishedList('servers')['entries'], 'domain'));
+    }
+
     public function testKeySetsOnlyCarryActiveOrRevokedKeys(): void
     {
         [$rootSecret] = TestKeys::root();
@@ -105,6 +139,14 @@ final class ListPublishingSafeguardsTest extends FunctionalTestCase
         }
         self::assertFileDoesNotExist($builder->path(\App\Enum\ListName::Servers));
         self::assertSame(0, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM list_build WHERE list IN ('servers', 'search')"));
+    }
+
+    /**
+     * @param list<array{kid: string, public_key: string, status: string}> $keys
+     */
+    private function installKeys(int $serial, array $keys): void
+    {
+        static::getContainer()->get(KeySetService::class)->install(KeySetService::sign($keys, $serial, TestKeys::ROOT_KID, TestKeys::root()[0], $this->clock->now(), 365));
     }
 
     private function keysFile(): string

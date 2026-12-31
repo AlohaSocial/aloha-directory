@@ -50,20 +50,20 @@ final class ListVerifierRejectionTest extends TestCase
         self::assertSame(4, $result['payload']['serial']);
     }
 
-    public function testKeySetWithOnlyExpiredKeysIsRejected(): void
+    public function testKeySetWithOnlyExpiredKeysTrustsNone(): void
     {
         [, $a] = TestKeys::random();
-        $this->assertRejected('no active list key', fn () => $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
+        self::assertSame([], $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
             ['alg' => 'Ed25519', 'kid' => 'expired', 'public_key' => TestKeys::encode($a), 'status' => 'active', 'not_after' => '2026-11-01T00:00:00Z'],
-        ])), null, $this->now));
+        ])), null, $this->now)['listKeys']);
     }
 
-    public function testKeySetWithOnlyRevokedKeysIsRejected(): void
+    public function testKeySetWithOnlyRevokedKeysTrustsNone(): void
     {
         [, $a] = TestKeys::random();
-        $this->assertRejected('no active list key', fn () => $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
+        self::assertSame([], $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
             ['alg' => 'Ed25519', 'kid' => 'old', 'public_key' => TestKeys::encode($a), 'status' => 'revoked'],
-        ])), null, $this->now));
+        ])), null, $this->now)['listKeys']);
     }
 
     /**
@@ -79,7 +79,6 @@ final class ListVerifierRejectionTest extends TestCase
     public static function badKeySets(): iterable
     {
         $zero = Base64Url::encode(str_repeat("\0", 32));
-        yield 'no keys' => [['keys' => []], 'no active list key'];
         yield 'keys missing' => [['keys' => null], 'no keys'];
         yield 'keys is an object' => [['keys' => ['a' => ['kid' => 'a', 'public_key' => 'x', 'status' => 'active']]], 'no keys'];
         yield 'entry is a string' => [['keys' => ['abc']], 'Malformed key entry'];
@@ -93,17 +92,17 @@ final class ListVerifierRejectionTest extends TestCase
     public function testKeySetWithNonStringNotAfterIgnoresTheKey(): void
     {
         [, $a] = TestKeys::random();
-        $this->assertRejected('no active list key', fn () => $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
+        self::assertSame([], $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
             ['alg' => 'Ed25519', 'kid' => 'k', 'public_key' => TestKeys::encode($a), 'status' => 'active', 'not_after' => 1893456000],
-        ])), null, $this->now));
+        ])), null, $this->now)['listKeys']);
     }
 
-    public function testKeySetWithUnparsableNotAfterIsAVerificationError(): void
+    public function testKeySetWithUnparsableNotAfterIgnoresTheKey(): void
     {
         [, $a] = TestKeys::random();
-        $this->assertRejected('', fn () => $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
+        self::assertSame([], $this->verifier()->verifyKeySet($this->rootSigned($this->keySetPayload([
             ['alg' => 'Ed25519', 'kid' => 'k', 'public_key' => TestKeys::encode($a), 'status' => 'active', 'not_after' => 'not a date'],
-        ])), null, $this->now));
+        ])), null, $this->now)['listKeys']);
     }
 
     public function testKeySetSignedByAListKeyIsRejected(): void

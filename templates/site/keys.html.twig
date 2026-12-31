@@ -186,7 +186,7 @@ jq '{list, version, serial, issued_at, expires_at}' payload.bin{% endverbatim %}
 keySet   = open(fetch("/lists/v1/keys.json"), PINNED_ROOT_KEYS, "keys", lastKeySerial)
 listKeys = {k.kid: base64urlDecode(k.public_key) for k in keySet.keys
             if k.alg == "Ed25519" and k.status == "active"
-            and (k.not_after is missing or k.not_after &gt;= now)}
+            and (k.not_after is missing or k.not_after &gt;= now)}   # may be empty: every key revoked
 servers  = open(fetch("/lists/v1/servers.json"), listKeys, "servers", lastServerSerial)
 expired  = servers.expires_at &lt; now                 # still usable, shown as old
 tooOld   = servers.issued_at + 90 days &lt; now        # stop recommending servers{% endverbatim %}</code></pre>

@@ -331,6 +331,9 @@ final class ListBuilder
         if (null === $keySet) {
             throw new \RuntimeException('No valid keys.json is installed; install the root-signed key set before publishing lists (bin/console app:keys:install).');
         }
+        if ([] === $keySet['listKeys']) {
+            throw new \RuntimeException('The installed keys.json has no active list key; install a key set with a new one before publishing lists (docs/operations.md, "A compromised list key").');
+        }
         $verifier = new ListVerifier([]);
         $verifier->verifyList($json, $keySet['listKeys'], $list->value, $previousSerial > 0 ? $previousSerial : null, $now);
     }

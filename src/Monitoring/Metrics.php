@@ -151,7 +151,7 @@ final class Metrics
         }
         $left = $m['keys_expire_in_seconds'];
         if (null !== $left && $left <= 0) {
-            $alarms[] = 'keys.json or its last list key has expired. Install a new key set (docs/operations.md, "Renewing keys.json").';
+            $alarms[] = 'keys.json or its last list key has expired, or every list key is revoked. Install a new key set (docs/operations.md, "Renewing keys.json").';
         } elseif (null !== $left && $left < 86400 * $this->settings->int('alarm_keys_expiry_days')) {
             $alarms[] = \sprintf('keys.json or its last list key expires in %d days. Sign and install a new key set (docs/operations.md, "Renewing keys.json").', intdiv($left, 86400));
         }
@@ -185,7 +185,7 @@ final class Metrics
 
     /**
      * Until the key set expires, or, if earlier, the last of its active keys (not_after): from then
-     * on, clients drop every list.
+     * on, clients drop every list. 0 when no key is active.
      */
     private function keysExpireIn(\DateTimeImmutable $now): ?int
     {
@@ -202,7 +202,7 @@ final class Metrics
             }
         }
 
-        return min($end, $lastKey ?? $end) - $now->getTimestamp();
+        return min($end, $lastKey ?? $now->getTimestamp()) - $now->getTimestamp();
     }
 
     /**

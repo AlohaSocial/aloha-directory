@@ -30,6 +30,9 @@ final class ListVerifier
     }
 
     /**
+     * A key set may leave no active list key: that is how the only one is revoked. It verifies, and
+     * no list verifies against it.
+     *
      * @return array{payload: array<string, mixed>, listKeys: array<string, string>}
      */
     public function verifyKeySet(string $envelopeJson, ?int $lastSerial, \DateTimeImmutable $now): array
@@ -64,9 +67,6 @@ final class ListVerifier
             } catch (\InvalidArgumentException) {
                 throw new VerificationException('Key set contains an invalid public key.');
             }
-        }
-        if ([] === $listKeys) {
-            throw new VerificationException('Key set has no active list key.');
         }
 
         return ['payload' => $payload, 'listKeys' => $listKeys];
