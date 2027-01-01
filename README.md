@@ -155,7 +155,7 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs PHP
 
 ## License
 
-Copyright © 2026 the Aloha Directory contributors.
+Copyright © 2026-2027 the Aloha Directory contributors.
 
 The Aloha Directory is free software: you can redistribute it and/or modify it under the terms of the **GNU Affero General Public License, version 3 or (at your option) any later version** (AGPL-3.0-or-later), as published by the Free Software Foundation. See [LICENSE](LICENSE).
 
